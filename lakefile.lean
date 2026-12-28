@@ -117,6 +117,10 @@ lean_lib «CompactLieGroupsSimplicity» where
    roots := #[`CompactLieGroupsSimplicity]
 
 @[default_target]
+lean_lib «SUNCompactSimpleLieGroup» where
+  roots := #[`SUNCompactSimpleLieGroup]
+
+@[default_target]
 lean_lib «CurvatureJetAlgebraConstructive» where
   roots := #[`CurvatureJetAlgebraConstructive]
 
