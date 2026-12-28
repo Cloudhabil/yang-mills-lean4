@@ -289,7 +289,7 @@ theorem pairwiseCompatibilityProduct_bound {N : ℕ} {n : ℕ} (Z : Fin n → Po
   · apply Finset.prod_nonneg
     intro p _
     exact compatibility_nonneg (Z p.1) (Z p.2)
-  · apply Finset.prod_le_one
+  · apply Finset.prod_le_one₀
     · intro p _
       exact compatibility_nonneg (Z p.1) (Z p.2)
     · intro p _
@@ -474,7 +474,7 @@ theorem treeWeight_nonneg {N : ℕ} {n : ℕ} (T : SpanningTree n) (Z : Fin n �
 theorem treeWeight_le_one {N : ℕ} {n : ℕ} (T : SpanningTree n) (Z : Fin n → PolymerDomain N) :
     treeWeight T Z ≤ 1 := by
   dsimp [treeWeight]
-  apply Finset.prod_le_one
+  apply Finset.prod_le_one₀
   · intro e _
     exact abs_nonneg _
   · intro e _

@@ -1599,7 +1599,7 @@ theorem gnsLinearSemigroup_pow_two_cauchy_schwarz
 
 /-- **(4) Exponential Clustering of Shifted OS Correlations from OS4**:
     For any positive-time states `f, g`, `sesqOS os f (shiftPositiveTimeTestData t ht g)`
-    clusters exponentially to `conj(S_{f.deg}(Θ f*)) * S_{g.deg}(g)` at rate `os.mass_rate`. -/
+    clusters exponentially to `S_{f.deg}(Θ f*) * S_{g.deg}(g)` at rate `os.mass_rate`. -/
 theorem sesqOS_shift_clustering
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
@@ -1608,7 +1608,7 @@ theorem sesqOS_shift_clustering
     ∃ C : ℝ, 0 ≤ C ∧
       ∀ (t : ℝ) (ht : 0 ≤ t),
         ‖sesqOS os f (shiftPositiveTimeTestData t ht g) -
-          starRingEnd ℂ (os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X)) *
+          os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X) *
             os.schwinger g.deg g.ops g.X‖ ≤
         C * Real.exp (-os.mass_rate * t) := by
   let a : EuclideanSpace4 := vec4 1 0 0 0
@@ -1648,7 +1648,7 @@ theorem sesqOS_shift_norm_bounded
         ‖sesqOS os f (shiftPositiveTimeTestData s hs g)‖ ≤ C := by
   obtain ⟨C0, hC0, h_cluster⟩ := sesqOS_shift_clustering os f g
   let z : ℂ :=
-    starRingEnd ℂ (os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X)) *
+    os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X) *
       os.schwinger g.deg g.ops g.X
   refine ⟨C0 + ‖z‖, add_nonneg hC0 (norm_nonneg z), fun s hs => ?_⟩
   have h_exp_le : Real.exp (-os.mass_rate * s) ≤ 1 :=

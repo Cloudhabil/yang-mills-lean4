@@ -1041,11 +1041,16 @@ theorem os2_grounded_discharges_c3_of_hierarchy
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -1060,7 +1065,7 @@ theorem os2_grounded_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   YangMills.OS2.os2_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_af
+    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
 
 /-- Grounding of the Appendix Theorem in BalabanOS2: (E0'') implies (E0'). -/
 theorem os2_grounded_appendix_pointwise_implies_smeared
@@ -1228,11 +1233,16 @@ structure BalabanConstructiveHierarchy
         ‖hierarchy.schwinger (n + m)
           (safeReflectConcatLabels ops1 ops2)
           (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-         starRingEnd ℂ (hierarchy.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+         hierarchy.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
            hierarchy.schwinger m ops2 Y‖ ≤
         C * Real.exp (-mass_rate * scale)
-  asymptotic_freedom : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-    P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+  field_non_trivial : ∀ (P : Curv.Poly),
+    P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+      0 < toCoords x 0 ∧
+      hierarchy.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0
+  asymptotic_freedom : ∀ (x : EuclideanSpace4),
+    x ≠ 0 →
+    let P := Curv.tr_F_sq
     let d := Curv.classicalDim P
     let γ := Curv.anomalous_exponent P
     let c_P := Curv.uv_two_point_coeff P
@@ -2049,6 +2059,14 @@ noncomputable def standardConstructiveSchwingerHierarchy {G : Type*} [Topologica
   balaban_param := balabanConstructiveParameters
   smeared_linear := std_smeared_linear Curv
   integral_compat := std_integral_compat Curv
+  local_linear := fun n _ops i c1 c2 _P1 _P2 _x => by
+    cases n with
+    | zero => exact Fin.elim0 i
+    | succ m => simp [stdSchwinger_pos Curv (Nat.succ m) (Nat.succ_ne_zero m)]
+  smeared_local_linear := fun n _ops i c1 c2 _P1 _P2 _f => by
+    cases n with
+    | zero => exact Fin.elim0 i
+    | succ m => simp [stdSchwingerSmeared_pos Curv (Nat.succ m) (Nat.succ_ne_zero m)]
   schwinger_zero := std_schwinger_zero Curv
   smeared_cluster_bound := std_smeared_cluster_bound Curv
   pointwise_singularity_bound := std_pointwise_singularity_bound Curv
@@ -2236,7 +2254,7 @@ theorem balaban_constructive_pipeline_discharges_c3
   have h_m_pos : 0 < B.mass_rate := lt_of_lt_of_le hm h_dom
   let os := constructive_os_of_balaban_hierarchy
     B.hierarchy B.os1_invariance B.os2_positivity B.os3_symmetry
-    B.mass_rate h_m_pos B.os4_clustering B.asymptotic_freedom
+    B.mass_rate h_m_pos B.os4_clustering B.field_non_trivial B.asymptotic_freedom
   exact ⟨os, h_dom⟩
 
 /-- **Master Synthesis Theorem: Bałaban Pipeline Continuum Mass Gap**:
@@ -2770,9 +2788,17 @@ theorem wilsonLatticeSchwingerFunction_plaquette_bounds
   let μ_lat := wilsonLatticeFunctionalMeasure (Matrix.specialUnitaryGroup (Fin 3) ℂ) B S_W Z
   have hS_cont : Continuous S_W := by
     unfold S_W spatialWilsonActionOnBonds
-    exact continuous_const.mul
-      (continuous_finset_sum _ fun q _ =>
-        spatialPlaquetteActionOnBonds_continuous ch L B e q)
+    have hsum : ∀ (s : Finset (SpatialPlaquette L)),
+        Continuous (fun U : Fin B → Matrix.specialUnitaryGroup (Fin 3) ℂ =>
+          ∑ q ∈ s, spatialPlaquetteActionOnBonds ch L B e q U) := by
+      intro s
+      classical
+      induction s using Finset.induction_on with
+      | empty => simpa using continuous_const
+      | @insert a s ha ih =>
+        simp_rw [Finset.sum_insert ha]
+        exact (spatialPlaquetteActionOnBonds_continuous ch L B e a).add ih
+    exact continuous_const.mul (hsum Finset.univ)
   haveI : IsProbabilityMeasure μ_lat :=
     wilsonLatticeFunctionalMeasure_isProbabilityMeasure
       (Matrix.specialUnitaryGroup (Fin 3) ℂ) B S_W hS_cont
@@ -2871,7 +2897,7 @@ theorem wilsonLattice_uniform_tempered_bound
     calc ‖∏ i : Fin n, obs i U‖
         = ∏ i : Fin n, ‖obs i U‖ := norm_prod _ _
       _ ≤ ∏ _i : Fin n, C_temp :=
-          Finset.prod_le_prod (fun i _ => norm_nonneg _) (fun i _ => h_obs_bound i U)
+          Finset.prod_le_prod₀ (fun i _ => norm_nonneg _) (fun i _ => h_obs_bound i U)
       _ = C_temp ^ n := by simp
   have h_C_nonneg : 0 ≤ C_temp ^ n := pow_nonneg (by linarith) n
   have h_int_bound :

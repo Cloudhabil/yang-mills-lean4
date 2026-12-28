@@ -449,13 +449,35 @@ noncomputable def su2_constructive_witness_of_3pillars
           ‖S_lat k (n + m)
               (safeReflectConcatLabels ops1 ops2)
               (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-            starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+            S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
               S_lat k m ops2 Y‖ ≤
             C_fg * Real.exp (-m_phys * scale))
-    (h_uv : ∀ (P : YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.Poly)
-      (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.classicalDim P →
+    (h_local_linear : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel SU2
+        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
+      (i : Fin n) (c1 c2 : ℂ)
+      (P1 P2 : YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.Poly)
+      (x : Fin n → EuclideanSpace4),
+      S_lim n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
+        c1 * S_lim n (Function.update ops i (.localCurv P1)) x +
+        c2 * S_lim n (Function.update ops i (.localCurv P2)) x)
+    (h_smeared_local_linear : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel SU2
+        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
+      (i : Fin n) (c1 c2 : ℂ)
+      (P1 P2 : YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.Poly)
+      (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      S_smeared n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) f =
+        c1 * S_smeared n (Function.update ops i (.localCurv P1)) f +
+        c2 * S_smeared n (Function.update ops i (.localCurv P2)) f)
+    (h_non_trivial : ∀ (P : YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.Poly),
+      P ∉ YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.eomIdeal →
+        ∃ x : EuclideanSpace4, 0 < toCoords x 0 ∧
+          S_lim 2 ![.localCurv (YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.conj P),
+            .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_uv : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
+      let P := YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
       let d := YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.classicalDim P
       let γ := YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.anomalous_exponent P
       let c_P := YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.uv_two_point_coeff P
@@ -510,7 +532,7 @@ noncomputable def su2_constructive_witness_of_3pillars
       convert hb k using 4
       funext i
       cases ops i <;> rfl) h_os2 h_os3
-    m_phys hm_phys h_os4 h_uv
+    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_uv
   { os := os
     recon := recon_of os
     ope_wit := YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_rg_ope_expansion
@@ -563,7 +585,7 @@ theorem constructive_su2_millennium_synthesis
         YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra),
         ∃ C : ℝ, 0 ≤ C ∧ ∀ (t : ℝ) (ht : 0 ≤ t),
           ‖sesqOS w.os f (shiftPositiveTimeTestData t ht g) -
-            starRingEnd ℂ (w.os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X)) *
+            w.os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X) *
               w.os.schwinger g.deg g.ops g.X‖ ≤
           C * Real.exp (-w.os.mass_rate * t)) ∧
       (∀ (f g : PositiveTimeTestData SU2
@@ -708,17 +730,14 @@ theorem constructive_su2_millennium_synthesis
       (∀ [SeparableSpace (GNSCompletedHilbert w.os)]
         (recon_c : GNSCompletedWightmanReconstruction w.os),
         HasMassGap _ (GNSCompletedHilbert w.os) recon_c.theory)) ∧
-    ((∀ (z : EuclideanSpace4) (lam : ℝ) (_hlam : 0 < lam),
-        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.ope_coeff
-          YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-          YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-          YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-          (lam • z) =
-          (lam : ℂ) ^ (-(4 : ℤ)) *
-            YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.ope_coeff
+    ((∀ (z : EuclideanSpace4) (_hz : z ≠ 0) (ε : ℝ) (_hε : 0 < ε),
+        ∃ (C δ : ℝ), 0 ≤ C ∧ 0 < δ ∧
+          ∀ scale : ℝ, 0 < scale → scale ≤ δ →
+            ‖YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.ope_coeff
               YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
               YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-              YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq z) ∧
+              YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
+              (scale • z)‖ ≤ C * scale ^ (-(4 : ℝ) - ε)) ∧
       (∀ (R c_P K_rem deltaRem : ℝ), 0 < c_P → 0 ≤ K_rem → deltaRem < 4 →
         (∀ (scale : ℝ) (_hscale : 0 < scale) (_hscale_small : scale < R / 2),
           c_P * scale ^ (-(4 : ℝ)) - K_rem * scale ^ (-deltaRem) ≤
@@ -866,7 +885,7 @@ theorem constructive_su2_millennium_synthesis
               ‖S_lat k (n + m)
                   (safeReflectConcatLabels ops1 ops2)
                   (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-                starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+                S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
                   S_lat k m ops2 Y‖ ≤
                 C_fg * Real.exp (-m_phys * scale)) →
         ∀ (n m : ℕ)
@@ -883,7 +902,7 @@ theorem constructive_su2_millennium_synthesis
               ‖S_lim (n + m)
                   (safeReflectConcatLabels ops1 ops2)
                   (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-                starRingEnd ℂ (S_lim n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+                S_lim n (reverseConjLabels ops1) (reverseReflectConfig X) *
                   S_lim m ops2 Y‖ ≤
                 C_fg * Real.exp (-m_phys * scale))) ∧
     YangMills.YangMillsSU2MassGap.{0} := by
@@ -897,16 +916,7 @@ theorem constructive_su2_millennium_synthesis
     intro β hβ
     exact YangMills.HypercubicPolymerCounting.closed_2cycle_wilson_peierls_dominates_klarner
       hne hclosed hβ
-  · exact YangMills.ContinuumFieldNontriviality.phys_hilbert_infinite_dimensional
-      w.os w.recon.H
-      YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-      YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq_nonzero
-      (le_of_eq YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq_dim.symm)
-      (YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.uv_two_point_coeff_pos
-        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
-        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq_nonzero)
-      (by rw [YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.transform_id]; rfl)
-      (by rw [YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.transform_id]; rfl)
+  · exact YangMills.ContinuumFieldNontriviality.phys_hilbert_infinite_dimensional w.os w.recon.H
   · exact YangMills.ContinuumFieldNontriviality.not_gaussian_of_singular_ope
       w.os su2ScalarGlueballOps4 (by norm_num : (0 : ℝ) < 1) w.ope_wit
   · exact YangMills.ContinuumFieldNontriviality.connectedS4_ne_zero_of_singular_ope
@@ -978,9 +988,9 @@ theorem constructive_su2_millennium_synthesis
       fun x m C hC h_shift => gnsLinearSemigroup_exp_decay_of_shift_bound w.os x m C hC h_shift,
       fun x m h_lin => gnsCompletedSemigroup_exp_decay_of_linear w.os x m h_lin,
       fun recon_c => recon_c.has_mass_gap⟩
-  · exact ⟨fun z lam hlam =>
+  · exact ⟨fun z hz ε hε =>
         YangMills.ContinuumFieldNontriviality.glueballOp_ope_self_scaling
-          YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra z lam hlam,
+          YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra z hz ε hε,
       fun R c_P K_rem deltaRem hc_P hK_rem h_gap h_rem =>
         ⟨YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_tr_F_sq_remainder
           w.os R c_P hc_P K_rem hK_rem deltaRem h_gap h_rem⟩,
@@ -1127,13 +1137,35 @@ noncomputable def su3_constructive_witness_of_3pillars
           ‖S_lat k (n + m)
               (safeReflectConcatLabels ops1 ops2)
               (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-            starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+            S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
               S_lat k m ops2 Y‖ ≤
             C_fg * Real.exp (-m_phys * scale))
-    (h_uv : ∀ (P : YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.Poly)
-      (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.classicalDim P →
+    (h_local_linear : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
+        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
+      (i : Fin n) (c1 c2 : ℂ)
+      (P1 P2 : YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.Poly)
+      (x : Fin n → EuclideanSpace4),
+      S_lim n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
+        c1 * S_lim n (Function.update ops i (.localCurv P1)) x +
+        c2 * S_lim n (Function.update ops i (.localCurv P2)) x)
+    (h_smeared_local_linear : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
+        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
+      (i : Fin n) (c1 c2 : ℂ)
+      (P1 P2 : YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.Poly)
+      (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      S_smeared n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) f =
+        c1 * S_smeared n (Function.update ops i (.localCurv P1)) f +
+        c2 * S_smeared n (Function.update ops i (.localCurv P2)) f)
+    (h_non_trivial : ∀ (P : YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.Poly),
+      P ∉ YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.eomIdeal →
+        ∃ x : EuclideanSpace4, 0 < toCoords x 0 ∧
+          S_lim 2 ![.localCurv (YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.conj P),
+            .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_uv : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
+      let P := YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
       let d := YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.classicalDim P
       let γ := YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.anomalous_exponent P
       let c_P := YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.uv_two_point_coeff P
@@ -1188,7 +1220,7 @@ noncomputable def su3_constructive_witness_of_3pillars
       convert hb k using 4
       funext i
       cases ops i <;> rfl) h_os2 h_os3
-    m_phys hm_phys h_os4 h_uv
+    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_uv
   { os := os
     recon := recon_of os
     ope_wit := YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_rg_ope_expansion
@@ -1240,7 +1272,7 @@ theorem constructive_su3_millennium_synthesis
         YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra),
         ∃ C : ℝ, 0 ≤ C ∧ ∀ (t : ℝ) (ht : 0 ≤ t),
           ‖sesqOS w.os f (shiftPositiveTimeTestData t ht g) -
-            starRingEnd ℂ (w.os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X)) *
+            w.os.schwinger f.deg (reverseConjLabels f.ops) (reverseReflectConfig f.X) *
               w.os.schwinger g.deg g.ops g.X‖ ≤
           C * Real.exp (-w.os.mass_rate * t)) ∧
       (∀ (f g : PositiveTimeTestData (Matrix.specialUnitaryGroup (Fin 3) ℂ)
@@ -1389,17 +1421,14 @@ theorem constructive_su3_millennium_synthesis
       (∀ [SeparableSpace (GNSCompletedHilbert w.os)]
         (recon_c : GNSCompletedWightmanReconstruction w.os),
         HasMassGap _ (GNSCompletedHilbert w.os) recon_c.theory)) ∧
-    ((∀ (z : EuclideanSpace4) (lam : ℝ) (_hlam : 0 < lam),
-        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.ope_coeff
-          YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-          YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-          YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-          (lam • z) =
-          (lam : ℂ) ^ (-(4 : ℤ)) *
-            YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.ope_coeff
+    ((∀ (z : EuclideanSpace4) (_hz : z ≠ 0) (ε : ℝ) (_hε : 0 < ε),
+        ∃ (C δ : ℝ), 0 ≤ C ∧ 0 < δ ∧
+          ∀ scale : ℝ, 0 < scale → scale ≤ δ →
+            ‖YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.ope_coeff
               YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
               YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-              YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq z) ∧
+              YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
+              (scale • z)‖ ≤ C * scale ^ (-(4 : ℝ) - ε)) ∧
       (∀ (R c_P K_rem deltaRem : ℝ), 0 < c_P → 0 ≤ K_rem → deltaRem < 4 →
         (∀ (scale : ℝ) (_hscale : 0 < scale) (_hscale_small : scale < R / 2),
           c_P * scale ^ (-(4 : ℝ)) - K_rem * scale ^ (-deltaRem) ≤
@@ -1623,7 +1652,7 @@ theorem constructive_su3_millennium_synthesis
               ‖S_lat k (n + m)
                   (safeReflectConcatLabels ops1 ops2)
                   (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-                starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+                S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
                   S_lat k m ops2 Y‖ ≤
                 C_fg * Real.exp (-m_phys * scale)) →
         ∀ (n m : ℕ)
@@ -1640,7 +1669,7 @@ theorem constructive_su3_millennium_synthesis
               ‖S_lim (n + m)
                   (safeReflectConcatLabels ops1 ops2)
                   (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-                starRingEnd ℂ (S_lim n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+                S_lim n (reverseConjLabels ops1) (reverseReflectConfig X) *
                   S_lim m ops2 Y‖ ≤
                 C_fg * Real.exp (-m_phys * scale))) ∧
     YangMills.YangMillsSU3MassGap.{0} := by
@@ -1654,16 +1683,7 @@ theorem constructive_su3_millennium_synthesis
     intro β hβ
     exact YangMills.HypercubicPolymerCounting.closed_2cycle_wilson_peierls_dominates_klarner
       hne hclosed hβ
-  · exact YangMills.ContinuumFieldNontriviality.phys_hilbert_infinite_dimensional
-      w.os w.recon.H
-      YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-      YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq_nonzero
-      (le_of_eq YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq_dim.symm)
-      (YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.uv_two_point_coeff_pos
-        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
-        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq_nonzero)
-      (by rw [YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.transform_id]; rfl)
-      (by rw [YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.transform_id]; rfl)
+  · exact YangMills.ContinuumFieldNontriviality.phys_hilbert_infinite_dimensional w.os w.recon.H
   · exact YangMills.ContinuumFieldNontriviality.not_gaussian_of_singular_ope
       w.os su3ScalarGlueballOps4 (by norm_num : (0 : ℝ) < 1) w.ope_wit
   · exact YangMills.ContinuumFieldNontriviality.connectedS4_ne_zero_of_singular_ope
@@ -1735,9 +1755,9 @@ theorem constructive_su3_millennium_synthesis
       fun x m C hC h_shift => gnsLinearSemigroup_exp_decay_of_shift_bound w.os x m C hC h_shift,
       fun x m h_lin => gnsCompletedSemigroup_exp_decay_of_linear w.os x m h_lin,
       fun recon_c => recon_c.has_mass_gap⟩
-  · exact ⟨fun z lam hlam =>
+  · exact ⟨fun z hz ε hε =>
         YangMills.ContinuumFieldNontriviality.glueballOp_ope_self_scaling
-          YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra z lam hlam,
+          YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra z hz ε hε,
       fun R c_P K_rem deltaRem hc_P hK_rem h_gap h_rem =>
         ⟨YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_tr_F_sq_remainder
           w.os R c_P hc_P K_rem hK_rem deltaRem h_gap h_rem⟩,

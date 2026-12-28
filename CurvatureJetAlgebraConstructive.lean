@@ -238,7 +238,7 @@ theorem coordWdeg_le_iff {d : ℕ} (f : CoordPoly d) (N : ℕ) :
     have h_zero : (homogLift f).coeff (monWeight m) = 0 :=
       Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt h h_gt)
     rw [homogLift_coeff] at h_zero
-    have h_coeff := congrArg (fun p => MvPolynomial.coeff m p) h_zero
+    have h_coeff := congrArg (fun p : CoordPoly d => p.coeff m) h_zero
     rw [MvPolynomial.coeff_zero, MvPolynomial.coeff_sum, Finset.sum_eq_single m] at h_coeff
     · simp only [MvPolynomial.coeff_monomial] at h_coeff
       exact (MvPolynomial.mem_support_iff.mp hm) h_coeff
@@ -372,13 +372,119 @@ theorem coordJetEval_X_foldr {d : ℕ} (jet : List (Fin 4) → Fin 4 → Fin d �
   rw [h_fold]
   simp [coordJetEval]
 
-/-- Spacetime matrix action on list-indexed jet generators. -/
-def actJetList {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) :
-    List (Fin 4) → Fin 4 → Fin d → CoordPoly d
-  | [], ν, a => ∑ ν' : Fin 4, ((R ν' ν : ℝ) : ℂ) • MvPolynomial.X (0, ν', a)
-  | μ :: l, ν, a => ∑ μ' : Fin 4, ((R μ' μ : ℝ) : ℂ) • coordDeriv μ' (actJetList R l ν a)
+/-- Effective complex spacetime matrix: Wick-rotated $\tilde{R} = W R W^{-1}$ on $\mathrm{O}(4)$,
+    and real embedding $R_{\mathbb{C}}$ elsewhere. Agrees identically with $R_{\mathbb{C}}$ on
+    every matrix preserving both the Euclidean and Minkowski metrics ($\mathrm{SO}(3)$ overlap). -/
+noncomputable def effectiveTransformMat (R : Matrix (Fin 4) (Fin 4) ℝ) : Matrix (Fin 4) (Fin 4) ℂ :=
+  if R.transpose * R = 1 then wickRotateMatrix R else R.map Complex.ofReal
 
-theorem actJetList_perm {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ)
+theorem wickRotateMatrix_one : wickRotateMatrix (1 : Matrix (Fin 4) (Fin 4) ℝ) = 1 := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [wickRotateMatrix, wickMatrix, wickMatrixInv, Matrix.mul_apply, Matrix.diagonal_apply]
+
+theorem wickRotateMatrix_mul (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) :
+    wickRotateMatrix (R₁ * R₂) = wickRotateMatrix R₁ * wickRotateMatrix R₂ := by
+  have hWW : wickMatrixInv * wickMatrix = (1 : Matrix (Fin 4) (Fin 4) ℂ) := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [wickMatrix, wickMatrixInv, Matrix.mul_apply, Matrix.diagonal_apply]
+  have hmap : (R₁ * R₂).map Complex.ofReal = R₁.map Complex.ofReal * R₂.map Complex.ofReal := by
+    ext i j
+    simp [Matrix.mul_apply, Matrix.map_apply]
+  unfold wickRotateMatrix
+  rw [hmap]
+  calc wickMatrix * (R₁.map Complex.ofReal * R₂.map Complex.ofReal) * wickMatrixInv
+      = wickMatrix * R₁.map Complex.ofReal * (wickMatrixInv * wickMatrix) *
+          R₂.map Complex.ofReal * wickMatrixInv := by
+          rw [hWW]; simp [Matrix.mul_assoc]
+    _ = (wickMatrix * R₁.map Complex.ofReal * wickMatrixInv) *
+          (wickMatrix * R₂.map Complex.ofReal * wickMatrixInv) := by
+          simp [Matrix.mul_assoc]
+
+theorem wickRotateMatrix_eq_map_of_lorentz_and_ortho (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hO : R.transpose * R = 1)
+    (hL : R.transpose * minkowskiMetric * R = minkowskiMetric) :
+    wickRotateMatrix R = R.map Complex.ofReal := by
+  have hcomm : minkowskiMetric * R = R * minkowskiMetric := by
+    have hmul : R * (R.transpose * minkowskiMetric * R) = R * minkowskiMetric :=
+      congrArg (R * ·) hL
+    have hRR : R * R.transpose = 1 := mul_eq_one_comm.mp hO
+    calc minkowskiMetric * R = (R * R.transpose) * (minkowskiMetric * R) := by rw [hRR, one_mul]
+      _ = R * (R.transpose * minkowskiMetric * R) := by simp [Matrix.mul_assoc]
+      _ = R * minkowskiMetric := hmul
+  have h0j : ∀ j : Fin 4, j ≠ 0 → R 0 j = 0 := by
+    intro j hj
+    have h := congrFun (congrFun hcomm 0) j
+    fin_cases j
+    · exact absurd rfl hj
+    all_goals
+      simp [Matrix.mul_apply, minkowskiMetric, Matrix.diagonal_apply, vec4, ofCoords, toCoords] at h
+      dsimp; linarith
+  have hi0 : ∀ i : Fin 4, i ≠ 0 → R i 0 = 0 := by
+    intro i hi
+    have h := congrFun (congrFun hcomm i) 0
+    fin_cases i
+    · exact absurd rfl hi
+    all_goals
+      simp [Matrix.mul_apply, minkowskiMetric, Matrix.diagonal_apply, vec4, ofCoords, toCoords] at h
+      dsimp; linarith
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    (simp [wickRotateMatrix, wickMatrix, wickMatrixInv, Matrix.mul_apply, Matrix.diagonal_apply,
+      h0j, hi0]; try (ring_nf; simp [Complex.I_sq]))
+
+theorem effectiveTransformMat_one : effectiveTransformMat 1 = 1 := by
+  simp [effectiveTransformMat, wickRotateMatrix_one]
+
+theorem effectiveTransformMat_of_ortho (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hO : R.transpose * R = 1) :
+    effectiveTransformMat R = wickRotateMatrix R := by
+  simp [effectiveTransformMat, hO]
+
+theorem effectiveTransformMat_of_lorentz (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hL : R.transpose * minkowskiMetric * R = minkowskiMetric) :
+    effectiveTransformMat R = R.map Complex.ofReal := by
+  unfold effectiveTransformMat
+  split_ifs with hO
+  · exact wickRotateMatrix_eq_map_of_lorentz_and_ortho R hO hL
+  · rfl
+
+theorem effectiveTransformMat_lorentz_mul (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ)
+    (h1 : R₁.transpose * minkowskiMetric * R₁ = minkowskiMetric)
+    (h2 : R₂.transpose * minkowskiMetric * R₂ = minkowskiMetric) :
+    effectiveTransformMat (R₁ * R₂) = effectiveTransformMat R₁ * effectiveTransformMat R₂ := by
+  have h12 : (R₁ * R₂).transpose * minkowskiMetric * (R₁ * R₂) = minkowskiMetric := by
+    calc (R₁ * R₂).transpose * minkowskiMetric * (R₁ * R₂)
+        = R₂.transpose * (R₁.transpose * minkowskiMetric * R₁) * R₂ := by
+            simp [Matrix.transpose_mul, Matrix.mul_assoc]
+      _ = R₂.transpose * minkowskiMetric * R₂ := by rw [h1]
+      _ = minkowskiMetric := h2
+  rw [effectiveTransformMat_of_lorentz (R₁ * R₂) h12,
+    effectiveTransformMat_of_lorentz R₁ h1, effectiveTransformMat_of_lorentz R₂ h2]
+  ext i j
+  simp [Matrix.mul_apply, Matrix.map_apply]
+
+theorem effectiveTransformMat_euclid_mul (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ)
+    (h1 : R₁.transpose * R₁ = 1) (h2 : R₂.transpose * R₂ = 1) :
+    effectiveTransformMat (R₁ * R₂) = effectiveTransformMat R₁ * effectiveTransformMat R₂ := by
+  have h12 : (R₁ * R₂).transpose * (R₁ * R₂) = 1 := by
+    calc (R₁ * R₂).transpose * (R₁ * R₂)
+        = R₂.transpose * (R₁.transpose * R₁) * R₂ := by
+            simp [Matrix.transpose_mul, Matrix.mul_assoc]
+      _ = R₂.transpose * R₂ := by rw [h1, Matrix.mul_one]
+      _ = 1 := h2
+  rw [effectiveTransformMat_of_ortho (R₁ * R₂) h12,
+    effectiveTransformMat_of_ortho R₁ h1, effectiveTransformMat_of_ortho R₂ h2,
+    wickRotateMatrix_mul]
+
+/-- Spacetime complex matrix action on list-indexed jet generators. -/
+def actJetList {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) :
+    List (Fin 4) → Fin 4 → Fin d → CoordPoly d
+  | [], ν, a => ∑ ν' : Fin 4, R ν' ν • MvPolynomial.X (0, ν', a)
+  | μ :: l, ν, a => ∑ μ' : Fin 4, R μ' μ • coordDeriv μ' (actJetList R l ν a)
+
+theorem actJetList_perm {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ)
     {l₁ l₂ : List (Fin 4)} (h : l₁.Perm l₂) (ν : Fin 4) (a : Fin d) :
     actJetList R l₁ ν a = actJetList R l₂ ν a := by
   induction h with
@@ -390,37 +496,37 @@ theorem actJetList_perm {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ)
     refine Finset.sum_congr rfl fun μ' _ => ?_
     refine Finset.sum_congr rfl fun ν' _ => ?_
     rw [Derivation.map_smul, Derivation.map_smul, smul_smul, smul_smul,
-        mul_comm ((R ν' y : ℝ) : ℂ), coordDeriv_comm]
+        mul_comm (R ν' y), coordDeriv_comm]
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
 
-/-- Spacetime matrix action on `JetVar d`. -/
-def actJet {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (v : JetVar d) : CoordPoly d :=
+/-- Spacetime complex matrix action on `JetVar d`. -/
+def actJet {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (v : JetVar d) : CoordPoly d :=
   Quot.liftOn v.1 (fun l => actJetList R l v.2.1 v.2.2)
     (fun _ _ h => actJetList_perm R h v.2.1 v.2.2)
 
 @[simp]
-theorem actJet_zero {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (ν : Fin 4) (a : Fin d) :
-    actJet R (0, ν, a) = ∑ ν' : Fin 4, ((R ν' ν : ℝ) : ℂ) • MvPolynomial.X (0, ν', a) := rfl
+theorem actJet_zero {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (ν : Fin 4) (a : Fin d) :
+    actJet R (0, ν, a) = ∑ ν' : Fin 4, R ν' ν • MvPolynomial.X (0, ν', a) := rfl
 
 @[simp]
-theorem actJet_cons {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ)
+theorem actJet_cons {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ)
     (μ : Fin 4) (α : Multiset (Fin 4)) (ν : Fin 4) (a : Fin d) :
     actJet R (μ ::ₘ α, ν, a) =
-      ∑ μ' : Fin 4, ((R μ' μ : ℝ) : ℂ) • coordDeriv μ' (actJet R (α, ν, a)) := by
+      ∑ μ' : Fin 4, R μ' μ • coordDeriv μ' (actJet R (α, ν, a)) := by
   induction α using Quot.inductionOn with
   | _ l => rfl
 
-/-- `ℂ`-algebra endomorphism of `CoordPoly d` induced by `R : Matrix (Fin 4) (Fin 4) ℝ`. -/
-def transformCoord {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) : CoordPoly d →ₐ[ℂ] CoordPoly d :=
+/-- `ℂ`-algebra endomorphism of `CoordPoly d` induced by `R : Matrix (Fin 4) (Fin 4) ℂ`. -/
+def transformCoord {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) : CoordPoly d →ₐ[ℂ] CoordPoly d :=
   MvPolynomial.aeval (actJet R)
 
 @[simp]
-theorem transformCoord_X {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (v : JetVar d) :
+theorem transformCoord_X {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (v : JetVar d) :
     transformCoord R (MvPolynomial.X v) = actJet R v :=
   MvPolynomial.aeval_X _ v
 
 theorem actJet_one {d : ℕ} (v : JetVar d) :
-    actJet (1 : Matrix (Fin 4) (Fin 4) ℝ) v = MvPolynomial.X v := by
+    actJet (1 : Matrix (Fin 4) (Fin 4) ℂ) v = MvPolynomial.X v := by
   rcases v with ⟨α, ν, a⟩
   induction α using Multiset.induction_on with
   | empty =>
@@ -435,13 +541,13 @@ theorem actJet_one {d : ℕ} (v : JetVar d) :
     · intro h_not; exact absurd (Finset.mem_univ μ) h_not
 
 theorem transformCoord_one {d : ℕ} :
-    transformCoord (1 : Matrix (Fin 4) (Fin 4) ℝ) = AlgHom.id ℂ (CoordPoly d) := by
+    transformCoord (1 : Matrix (Fin 4) (Fin 4) ℂ) = AlgHom.id ℂ (CoordPoly d) := by
   ext v
   simp [actJet_one]
 
-theorem transformCoord_deriv {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (μ : Fin 4) (f : CoordPoly d) :
+theorem transformCoord_deriv {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (μ : Fin 4) (f : CoordPoly d) :
     transformCoord R (coordDeriv μ f) =
-      ∑ μ' : Fin 4, ((R μ' μ : ℝ) : ℂ) • coordDeriv μ' (transformCoord R f) := by
+      ∑ μ' : Fin 4, R μ' μ • coordDeriv μ' (transformCoord R f) := by
   induction f using MvPolynomial.induction_on with
   | C c =>
     simp [MvPolynomial.algebraMap_eq]
@@ -449,7 +555,7 @@ theorem transformCoord_deriv {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (μ : Fi
     simp only [map_add, hf, hg, smul_add, Finset.sum_add_distrib]
   | mul_X f v hf =>
     have h_v : transformCoord R (coordDeriv μ (MvPolynomial.X v : CoordPoly d)) =
-        ∑ μ' : Fin 4, ((R μ' μ : ℝ) : ℂ) • coordDeriv μ' (transformCoord R (MvPolynomial.X v)) := by
+        ∑ μ' : Fin 4, R μ' μ • coordDeriv μ' (transformCoord R (MvPolynomial.X v)) := by
       rcases v with ⟨α, ν, a⟩
       rw [coordDeriv_X, transformCoord_X, transformCoord_X, actJet_cons]
     simp only [coordDeriv_leibniz, map_add, map_mul, hf, h_v]
@@ -457,7 +563,7 @@ theorem transformCoord_deriv {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (μ : Fi
     refine Finset.sum_congr rfl fun μ' _ => ?_
     rw [← smul_add]
 
-theorem transformCoord_mul {d : ℕ} (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) (f : CoordPoly d) :
+theorem transformCoord_mul {d : ℕ} (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℂ) (f : CoordPoly d) :
     transformCoord (R₁ * R₂) f = transformCoord R₁ (transformCoord R₂ f) := by
   have h_act : ∀ v : JetVar d, actJet (R₁ * R₂) v = transformCoord R₁ (actJet R₂ v) := by
     rintro ⟨α, ν, a⟩
@@ -469,10 +575,9 @@ theorem transformCoord_mul {d : ℕ} (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) (f
         rw [AlgHom.map_smul_of_tower, transformCoord_X, actJet_zero, Finset.smul_sum]
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl fun ν'' _ => ?_
-      have h_lhs : (((R₁ * R₂) ν'' ν : ℝ) : ℂ) =
-          ∑ ν' : Fin 4, ((R₂ ν' ν : ℝ) : ℂ) * ((R₁ ν'' ν' : ℝ) : ℂ) := by
-        rw [Matrix.mul_apply, Complex.ofReal_sum]
-        refine Finset.sum_congr rfl fun ν' _ => by rw [Complex.ofReal_mul, mul_comm]
+      have h_lhs : (R₁ * R₂) ν'' ν = ∑ ν' : Fin 4, R₂ ν' ν * R₁ ν'' ν' := by
+        rw [Matrix.mul_apply]
+        refine Finset.sum_congr rfl fun ν' _ => mul_comm _ _
       rw [h_lhs, Finset.sum_smul]
       refine Finset.sum_congr rfl fun ν' _ => ?_
       rw [smul_smul]
@@ -483,10 +588,9 @@ theorem transformCoord_mul {d : ℕ} (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) (f
         rw [AlgHom.map_smul_of_tower, transformCoord_deriv, Finset.smul_sum]
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl fun μ'' _ => ?_
-      have h_lhs : (((R₁ * R₂) μ'' μ : ℝ) : ℂ) =
-          ∑ μ' : Fin 4, ((R₂ μ' μ : ℝ) : ℂ) * ((R₁ μ'' μ' : ℝ) : ℂ) := by
-        rw [Matrix.mul_apply, Complex.ofReal_sum]
-        refine Finset.sum_congr rfl fun μ' _ => by rw [Complex.ofReal_mul, mul_comm]
+      have h_lhs : (R₁ * R₂) μ'' μ = ∑ μ' : Fin 4, R₂ μ' μ * R₁ μ'' μ' := by
+        rw [Matrix.mul_apply]
+        refine Finset.sum_congr rfl fun μ' _ => mul_comm _ _
       rw [h_lhs, Finset.sum_smul]
       refine Finset.sum_congr rfl fun μ' _ => ?_
       rw [smul_smul]
@@ -495,7 +599,7 @@ theorem transformCoord_mul {d : ℕ} (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) (f
   | add f g hf hg => simp [map_add, hf, hg]
   | mul_X f v hf => simp [map_mul, hf, h_act]
 
-theorem coordWdeg_actJet_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (v : JetVar d) :
+theorem coordWdeg_actJet_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (v : JetVar d) :
     coordWdeg (actJet R v) ≤ jetWeight v := by
   rcases v with ⟨α, ν, a⟩
   induction α using Multiset.induction_on with
@@ -503,8 +607,8 @@ theorem coordWdeg_actJet_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (v : JetV
     rw [actJet_zero]
     refine (coordWdeg_le_iff _ _).mpr fun m hm => ?_
     rcases Finset.mem_biUnion.mp (MvPolynomial.support_sum hm) with ⟨ν', _, hm'⟩
-    have h1 : coordWdeg (((R ν' ν : ℝ) : ℂ) • (MvPolynomial.X (0, ν', a) : CoordPoly d)) ≤ 1 := by
-      by_cases hc : ((R ν' ν : ℝ) : ℂ) = 0
+    have h1 : coordWdeg (R ν' ν • (MvPolynomial.X (0, ν', a) : CoordPoly d)) ≤ 1 := by
+      by_cases hc : R ν' ν = 0
       · simp [hc, coordWdeg_zero]
       · rw [coordWdeg_smul _ hc, coordWdeg_X]
         simp
@@ -517,14 +621,14 @@ theorem coordWdeg_actJet_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (v : JetV
     rcases Finset.mem_biUnion.mp (MvPolynomial.support_sum hm) with ⟨μ', _, hm'⟩
     have h_deriv : coordWdeg (coordDeriv μ' (actJet R (α, ν, a))) ≤ α.card + 1 + 1 :=
       le_trans (coordWdeg_coordDeriv_le μ' _) (Nat.add_le_add_right ih 1)
-    have h_smul : coordWdeg (((R μ' μ : ℝ) : ℂ) • coordDeriv μ' (actJet R (α, ν, a))) ≤
+    have h_smul : coordWdeg (R μ' μ • coordDeriv μ' (actJet R (α, ν, a))) ≤
         α.card + 1 + 1 := by
-      by_cases hc : ((R μ' μ : ℝ) : ℂ) = 0
+      by_cases hc : R μ' μ = 0
       · simp [hc, coordWdeg_zero]
       · rw [coordWdeg_smul _ hc]; exact h_deriv
     exact (coordWdeg_le_iff _ _).mp h_smul m hm'
 
-theorem coordWdeg_transformCoord_monomial_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ)
+theorem coordWdeg_transformCoord_monomial_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ)
     (m : JetVar d →₀ ℕ) (c : ℂ) :
     coordWdeg (transformCoord R (MvPolynomial.monomial m c)) ≤ monWeight m := by
   induction m using Finsupp.induction generalizing c with
@@ -550,7 +654,7 @@ theorem coordWdeg_transformCoord_monomial_le {d : ℕ} (R : Matrix (Fin 4) (Fin 
     have h_m0 := ih_m c
     omega
 
-theorem coordWdeg_transformCoord_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℝ) (f : CoordPoly d) :
+theorem coordWdeg_transformCoord_le {d : ℕ} (R : Matrix (Fin 4) (Fin 4) ℂ) (f : CoordPoly d) :
     coordWdeg (transformCoord R f) ≤ coordWdeg f := by
   nth_rw 1 [MvPolynomial.as_sum f]
   rw [map_sum]
@@ -715,6 +819,7 @@ theorem FVec_antisymm (μ ν : Fin 4) : FVec L μ ν = - FVec L ν μ := by
   rw [h_sum]
   ring
 
+set_option maxHeartbeats 600000 in
 theorem bianchi_amb (l μ ν : Fin 4) :
     covDerivAmb L l (FVec L μ ν) + covDerivAmb L μ (FVec L ν l) +
       covDerivAmb L ν (FVec L l μ) = 0 := by
@@ -1653,7 +1758,7 @@ theorem FVec_dim {μ ν : Fin 4} (h_ne : μ ≠ ν) : ambWdeg (FVec L μ ν) = 2
       _ ≤ ambWdeg (FVec L μ ν) := Finset.le_sup (f := fun a => coordWdeg (FVec L μ ν a)) (Finset.mem_univ a₀)
 
 /-- `ℂ`-linear action of `R : Matrix (Fin 4) (Fin 4) ℝ` on `AmbientLie d`. -/
-def transformAmb (R : Matrix (Fin 4) (Fin 4) ℝ) : AmbientLie d →ₗ[ℂ] AmbientLie d where
+def transformAmb (R : Matrix (Fin 4) (Fin 4) ℂ) : AmbientLie d →ₗ[ℂ] AmbientLie d where
   toFun Φ a := transformCoord R (Φ a)
   map_add' Φ Ψ := funext fun a => map_add (transformCoord R) (Φ a) (Ψ a)
   map_smul' c Φ := funext fun a => map_smul (transformCoord R) c (Φ a)
@@ -1661,7 +1766,7 @@ def transformAmb (R : Matrix (Fin 4) (Fin 4) ℝ) : AmbientLie d →ₗ[ℂ] Amb
 theorem transformAmb_one : transformAmb (d := d) 1 = LinearMap.id := by
   ext Φ a; simp [transformAmb, transformCoord_one]
 
-theorem transformAmb_mul (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℝ) :
+theorem transformAmb_mul (R₁ R₂ : Matrix (Fin 4) (Fin 4) ℂ) :
     transformAmb (d := d) (R₁ * R₂) = (transformAmb R₁).comp (transformAmb R₂) := by
   ext Φ a; simp [transformAmb, transformCoord_mul]
 
@@ -1682,9 +1787,9 @@ private lemma sum3_swap {α β γ M : Type*} [Fintype α] [Fintype β] [Fintype 
       = ∑ a, ∑ c, ∑ b, f a b c := Finset.sum_congr rfl fun _ _ => Finset.sum_comm
     _ = ∑ c, ∑ a, ∑ b, f a b c := Finset.sum_comm
 
-theorem transformAmb_FVec (R : Matrix (Fin 4) (Fin 4) ℝ) (μ ν : Fin 4) :
+theorem transformAmb_FVec (R : Matrix (Fin 4) (Fin 4) ℂ) (μ ν : Fin 4) :
     transformAmb R (FVec L μ ν) =
-      ∑ μ' : Fin 4, ∑ ν' : Fin 4, ((R μ' μ * R ν' ν : ℝ) : ℂ) • FVec L μ' ν' := by
+      ∑ μ' : Fin 4, ∑ ν' : Fin 4, (R μ' μ * R ν' ν) • FVec L μ' ν' := by
   funext a
   simp only [transformAmb, LinearMap.coe_mk, AddHom.coe_mk, Finset.sum_apply, Pi.smul_apply,
     FVec, AComp, map_add, map_sub, map_sum, AlgHom.map_smul_of_tower, map_mul]
@@ -1695,27 +1800,27 @@ theorem transformAmb_FVec (R : Matrix (Fin 4) (Fin 4) ℝ) (μ ν : Fin 4) :
       coordDeriv μ (c • p) = c • coordDeriv μ p :=
     fun μ c p => (coordDeriv μ).map_smul c p
   simp only [transformCoord_deriv, transformCoord_X, actJet_zero]
-  simp only [smul_add, smul_sub, Finset.smul_sum, smul_smul, Complex.ofReal_mul]
+  simp only [smul_add, smul_sub, Finset.smul_sum, smul_smul]
   simp only [Finset.sum_mul, Finset.mul_sum, smul_mul_assoc, mul_smul_comm]
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib]
-  have h_lhs_1 : (∑ x : Fin 4, ((R x μ : ℝ) : ℂ) •
-      coordDeriv x (∑ ν' : Fin 4, ((R ν' ν : ℝ) : ℂ) • MvPolynomial.X (0, ν', a))) =
+  have h_lhs_1 : (∑ x : Fin 4, R x μ •
+      coordDeriv x (∑ ν' : Fin 4, R ν' ν • MvPolynomial.X (0, ν', a))) =
       ∑ x : Fin 4, ∑ x_1 : Fin 4,
-        (((R x μ : ℝ) : ℂ) * ((R x_1 ν : ℝ) : ℂ)) • coordDeriv x (MvPolynomial.X (0, x_1, a)) := by
+        (R x μ * R x_1 ν) • coordDeriv x (MvPolynomial.X (0, x_1, a)) := by
     refine Finset.sum_congr rfl fun x _ => ?_
     rw [h_cd_sum, Finset.smul_sum]
     refine Finset.sum_congr rfl fun x_1 _ => ?_
     rw [h_cd_smul, smul_smul]
-  have h_lhs_2 : (∑ x : Fin 4, ((R x ν : ℝ) : ℂ) •
-      coordDeriv x (∑ ν' : Fin 4, ((R ν' μ : ℝ) : ℂ) • MvPolynomial.X (0, ν', a))) =
+  have h_lhs_2 : (∑ x : Fin 4, R x ν •
+      coordDeriv x (∑ ν' : Fin 4, R ν' μ • MvPolynomial.X (0, ν', a))) =
       ∑ x : Fin 4, ∑ x_1 : Fin 4,
-        (((R x μ : ℝ) : ℂ) * ((R x_1 ν : ℝ) : ℂ)) • coordDeriv x_1 (MvPolynomial.X (0, x, a)) := by
+        (R x μ * R x_1 ν) • coordDeriv x_1 (MvPolynomial.X (0, x, a)) := by
     trans (∑ x_1 : Fin 4, ∑ x : Fin 4,
-        (((R x μ : ℝ) : ℂ) * ((R x_1 ν : ℝ) : ℂ)) • coordDeriv x_1 (MvPolynomial.X (0, x, a)))
+        (R x μ * R x_1 ν) • coordDeriv x_1 (MvPolynomial.X (0, x, a)))
     · refine Finset.sum_congr rfl fun x_1 _ => ?_
       rw [h_cd_sum, Finset.smul_sum]
       refine Finset.sum_congr rfl fun x _ => ?_
-      rw [h_cd_smul, smul_smul, mul_comm ((R x_1 ν : ℝ) : ℂ) ((R x μ : ℝ) : ℂ)]
+      rw [h_cd_smul, smul_smul, mul_comm (R x_1 ν) (R x μ)]
     · exact Finset.sum_comm
   rw [h_lhs_1, h_lhs_2]
   refine congrArg₂ (fun p q : CoordPoly d => p + q) rfl ?_
@@ -1737,32 +1842,32 @@ theorem transformAmb_FVec (R : Matrix (Fin 4) (Fin 4) ℝ) (μ ν : Fin 4) :
     Finset.sum_congr rfl fun x_2 _ => Finset.sum_congr rfl fun x_3 _ => ?_
   congr 1; ring
 
-theorem transformAmb_covDerivAmb (R : Matrix (Fin 4) (Fin 4) ℝ) (μ : Fin 4) (Φ : AmbientLie d) :
+theorem transformAmb_covDerivAmb (R : Matrix (Fin 4) (Fin 4) ℂ) (μ : Fin 4) (Φ : AmbientLie d) :
     transformAmb R (covDerivAmb L μ Φ) =
-      ∑ μ' : Fin 4, ((R μ' μ : ℝ) : ℂ) • covDerivAmb L μ' (transformAmb R Φ) := by
-  ext a
+      ∑ μ' : Fin 4, R μ' μ • covDerivAmb L μ' (transformAmb R Φ) := by
+  funext a
   simp only [transformAmb, covDerivAmb, LinearMap.coe_mk, AddHom.coe_mk, Finset.sum_apply,
-    Pi.smul_apply, map_add, map_sum, AlgHom.map_smul_of_tower, map_mul, AComp,
-    transformCoord_deriv, transformCoord_X, actJet_zero]
+    Pi.smul_apply, map_add, map_sum, AlgHom.map_smul_of_tower, map_mul,
+    transformCoord_deriv]
+  simp only [AComp, transformCoord_X, actJet_zero]
   simp only [Finset.sum_mul, smul_mul_assoc, smul_add, Finset.smul_sum]
   rw [Finset.sum_add_distrib]
-  congr 2
+  refine congrArg₂ (· + ·) rfl ?_
   trans (∑ μ' : Fin 4, ∑ b : Fin d, ∑ c : Fin d,
-    ((structConst L a b c : ℝ) : ℂ) • (((R μ' μ : ℝ) : ℂ) • (AComp μ' b * transformCoord R (Φ c))))
+    ((structConst L a b c : ℝ) : ℂ) • (R μ' μ • (MvPolynomial.X (0, μ', b) * transformCoord R (Φ c))))
   · exact sum3_swap (fun b c μ' =>
-      ((structConst L a b c : ℝ) : ℂ) • (((R μ' μ : ℝ) : ℂ) • (AComp μ' b * transformCoord R (Φ c))))
+      ((structConst L a b c : ℝ) : ℂ) • (R μ' μ • (MvPolynomial.X (0, μ', b) * transformCoord R (Φ c))))
   · refine Finset.sum_congr rfl fun μ' _ => ?_
-    dsimp only [AComp]
     refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun c _ => ?_
     rw [smul_comm]
 
-theorem transformAmb_bracketAmb (R : Matrix (Fin 4) (Fin 4) ℝ) (Φ Ψ : AmbientLie d) :
+theorem transformAmb_bracketAmb (R : Matrix (Fin 4) (Fin 4) ℂ) (Φ Ψ : AmbientLie d) :
     transformAmb R (bracketAmb L Φ Ψ) =
       bracketAmb L (transformAmb R Φ) (transformAmb R Ψ) := by
   ext a
   simp [transformAmb, bracketAmb, map_sum, AlgHom.map_smul_of_tower, map_mul]
 
-theorem transformAmb_inLiePoly (R : Matrix (Fin 4) (Fin 4) ℝ) {Φ : AmbientLie d}
+theorem transformAmb_inLiePoly (R : Matrix (Fin 4) (Fin 4) ℂ) {Φ : AmbientLie d}
     (hΦ : InLiePoly L Φ) : InLiePoly L (transformAmb R Φ) := by
   induction hΦ with
   | F μ ν =>
@@ -2010,7 +2115,7 @@ def tracePairAmb (Φ Ψ : AmbientLie d) : CoordPoly d :=
   ∑ a : Fin d, Φ a * Ψ a
 
 /-- Ambient invariant contraction. -/
-noncomputable def invContractAmb (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+noncomputable def invContractAmb (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
     (Φ : Fin m → AmbientLie d) : CoordPoly d :=
   ∑ idx : Fin m → Fin d, ((T (fun k => L.B (idx k)) : ℝ) : ℂ) • ∏ k : Fin m, Φ k (idx k)
 
@@ -2018,7 +2123,7 @@ noncomputable def invContractAmb (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin 
 inductive InPoly : CoordPoly d → Prop
   | of_complex (c : ℂ) : InPoly (algebraMap ℂ (CoordPoly d) c)
   | trace_pair {Φ Ψ : AmbientLie d} : InLiePoly L Φ → InLiePoly L Ψ → InPoly (tracePairAmb Φ Ψ)
-  | inv_contract (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+  | inv_contract (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → L.Lie), T (fun k => L.adjoint_action g (v k)) = T v)
       {Φ : Fin m → AmbientLie d} : (∀ k, InLiePoly L (Φ k)) → InPoly (invContractAmb L m T Φ)
   | add {P Q : CoordPoly d} : InPoly P → InPoly Q → InPoly (P + Q)
@@ -2054,7 +2159,7 @@ theorem coordConj_inPoly {P : CoordPoly d} (hP : InPoly L P) : InPoly L (coordCo
   | add _ _ ih1 ih2 => rw [map_add]; exact InPoly.add ih1 ih2
   | mul _ _ ih1 ih2 => rw [map_mul]; exact InPoly.mul ih1 ih2
 
-theorem transformCoord_inPoly (R : Matrix (Fin 4) (Fin 4) ℝ) {P : CoordPoly d}
+theorem transformCoord_inPoly (R : Matrix (Fin 4) (Fin 4) ℂ) {P : CoordPoly d}
     (hP : InPoly L P) : InPoly L (transformCoord R P) := by
   induction hP with
   | of_complex c =>
@@ -2087,7 +2192,7 @@ theorem polyNormSq_pos {P : CoordPoly d} (hP : P ≠ 0) : 0 < polyNormSq P := by
 
 /-- Infinitesimal ad-invariance of any `G`-invariant multilinear map `T` on `L.Lie`. -/
 theorem multilinear_ad_invariant
-    (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+    (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
     (hT : ∀ (g : G) (v : Fin m → L.Lie), T (fun k => L.adjoint_action g (v k)) = T v)
     (X : L.Lie) (v : Fin m → L.Lie) :
     ∑ k : Fin m, T (Function.update v k ⁅X, v k⁆) = 0 := by
@@ -2101,6 +2206,7 @@ theorem multilinear_ad_invariant
     rw [T.map_sum_finset]
     refine Finset.sum_congr rfl fun idx _ => ?_
     rw [T.map_smul_univ]
+    simp only [RingHom.id_apply]
     ring
   have h_const : (fun t : ℝ => T (fun k => L.adjoint_action (L.exp (t • X)) (v k))) =
       fun _ => T v := funext fun t => hT (L.exp (t • X)) v
@@ -2457,7 +2563,7 @@ theorem stressEnergyAmb_dim (μ ν : Fin 4) : coordWdeg (stressEnergyAmb L μ ν
       _ ≤ coordWdeg (stressEnergyAmb L μ ν) :=
           (coordWdeg_le_iff _ _).mp le_rfl _ (MvPolynomial.mem_support_iff.mpr h_coeff)
 
-private theorem invContractAmb_add (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+private theorem invContractAmb_add (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
     (Φ : Fin m → AmbientLie d) (k : Fin m) (X Y : AmbientLie d) :
     invContractAmb L m T (Function.update Φ k (X + Y)) =
       invContractAmb L m T (Function.update Φ k X) +
@@ -2479,7 +2585,7 @@ private theorem invContractAmb_add (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fi
     Finset.prod_update_of_mem (Finset.mem_univ k),
     Finset.prod_update_of_mem (Finset.mem_univ k), Pi.add_apply, add_mul]
 
-private theorem invContractAmb_smul (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+private theorem invContractAmb_smul (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
     (Φ : Fin m → AmbientLie d) (k : Fin m) (c : ℂ) (X : AmbientLie d) :
     invContractAmb L m T (Function.update Φ k (c • X)) =
       c • invContractAmb L m T (Function.update Φ k X) := by
@@ -2499,7 +2605,7 @@ private theorem invContractAmb_smul (m : ℕ) (T : MultilinearMap ℝ (fun _ : F
     Finset.prod_update_of_mem (Finset.mem_univ k), Pi.smul_apply, smul_mul_assoc]
 
 private theorem invContractAmb_ad_invariant (m : ℕ)
-    (T : MultilinearMap ℝ (fun _ : Fin m => L.Lie) ℝ)
+    (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => L.Lie) ℝ)
     (hT : ∀ (g : G) (v : Fin m → L.Lie), T (fun k => L.adjoint_action g (v k)) = T v)
     (A : AmbientLie d) (Φ : Fin m → AmbientLie d) :
     ∑ k : Fin m, invContractAmb L m T (Function.update Φ k (bracketAmb L A (Φ k))) = 0 := by
@@ -2573,7 +2679,7 @@ private theorem invContractAmb_ad_invariant (m : ℕ)
       conv_rhs => rw [hexp]
       rw [MultilinearMap.map_update_sum]
       refine Finset.sum_congr rfl fun a _ => ?_
-      rw [MultilinearMap.map_update_smul, smul_eq_mul, L.lie_inner_symm]
+      rw [MultilinearMap.map_update_smul, RingHom.id_apply, smul_eq_mul, L.lie_inner_symm]
     simp only [e, Equiv.coe_fn_symm_mk]
     have h_step : ∀ a : Fin d,
         ((T (fun j => L.B (Function.update idx' k a j)) *
@@ -2637,7 +2743,33 @@ private theorem stressEnergyAmb_symm (μ ν : Fin 4) :
       fin_cases μ <;> fin_cases ν <;> simp [minkowskiMetric, Matrix.diagonal_apply, toCoords, vec4]
     rw [hsym]
 
-set_option maxHeartbeats 1200000 in
+private theorem liePolyVal_generated
+    (S : Submodule ℂ (LiePolyVal d L))
+    (hF : ∀ μ ν : Fin 4, (⟨FVec L μ ν, InLiePoly.F μ ν⟩ : LiePolyVal d L) ∈ S)
+    (hD : ∀ (μ : Fin 4) (A : LiePolyVal d L), A ∈ S →
+      (⟨covDerivAmb L μ A.1, InLiePoly.covDeriv μ A.2⟩ : LiePolyVal d L) ∈ S)
+    (hB : ∀ (A B : LiePolyVal d L), A ∈ S → B ∈ S →
+      (⟨bracketAmb L A.1 B.1, InLiePoly.bracket A.2 B.2⟩ : LiePolyVal d L) ∈ S) :
+    S = ⊤ := by
+  rw [eq_top_iff]
+  have h_ind : ∀ (Φ : AmbientLie d) (hΦ : InLiePoly L Φ),
+      (⟨Φ, hΦ⟩ : LiePolyVal d L) ∈ S := by
+    intro Φ hΦ
+    induction hΦ with
+    | F μ ν => exact hF μ ν
+    | @covDeriv μ Φ' h ih => exact hD μ ⟨Φ', h⟩ ih
+    | @bracket Φ' Ψ' h1 h2 ih1 ih2 => exact hB ⟨Φ', h1⟩ ⟨Ψ', h2⟩ ih1 ih2
+    | zero => exact S.zero_mem
+    | add _ _ ih1 ih2 => exact S.add_mem ih1 ih2
+    | @smul c Φ' h ih =>
+      have h_eq : (⟨c • Φ', InLiePoly.smul c h⟩ : LiePolyVal d L) = c • (⟨Φ', h⟩ : LiePolyVal d L) :=
+        Subtype.ext (Submodule.coe_smul c (⟨Φ', h⟩ : LiePolyVal d L)).symm
+      rw [h_eq]
+      exact S.smul_mem c ih
+  intro x _
+  exact h_ind x.1 x.2
+
+set_option maxHeartbeats 2400000 in
 /-- Unconditional constructive builder of `CurvaturePolynomialAlgebra G` from `LieBasisData G d`. -/
 noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
     CurvaturePolynomialAlgebra G where
@@ -2899,20 +3031,7 @@ noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
     simp [h_at]
   bianchi_identity := fun l μ ν => Subtype.ext (bianchi_amb L l μ ν)
   ricci_commutator := fun μ ν A => Subtype.ext (ricci_amb L μ ν A.1)
-  LiePoly_generated := fun S hF hD hB => by
-    rw [eq_top_iff]
-    have h_ind : ∀ (Φ : AmbientLie d) (hΦ : InLiePoly L Φ),
-        (⟨Φ, hΦ⟩ : LiePolyVal d L) ∈ S := by
-      intro Φ hΦ
-      induction hΦ with
-      | F μ ν => exact hF μ ν
-      | @covDeriv μ Φ' h ih => exact hD μ ⟨Φ', h⟩ ih
-      | @bracket Φ' Ψ' h1 h2 ih1 ih2 => exact hB ⟨Φ', h1⟩ ⟨Ψ', h2⟩ ih1 ih2
-      | zero => exact S.zero_mem
-      | add _ _ ih1 ih2 => exact S.add_mem ih1 ih2
-      | smul c _ ih => exact S.smul_mem c ih
-    intro x _
-    exact h_ind x.1 x.2
+  LiePoly_generated := fun S hF hD hB => liePolyVal_generated L S hF hD hB
   trace_pair := fun Φ Ψ =>
     ⟨tracePairAmb Φ.1 Ψ.1, InPoly.trace_pair Φ.2 Ψ.2⟩
   trace_pair_add_left := fun X1 X2 Y => Subtype.ext (by
@@ -3215,28 +3334,54 @@ noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
     | add h1' h2' ih1 ih2 => exact S.add_mem (ih1 : ⟨_, h1'⟩ ∈ S) (ih2 : ⟨_, h2'⟩ ∈ S)
     | mul h1' h2' ih1 ih2 => exact h_mul ⟨_, h1'⟩ ⟨_, h2'⟩ ih1 ih2
   transformLie := fun R =>
-    { toFun := fun Φ => ⟨transformAmb R Φ.1, transformAmb_inLiePoly L R Φ.2⟩
-      map_add' := fun Φ Ψ => Subtype.ext (map_add (transformAmb R) Φ.1 Ψ.1)
-      map_smul' := fun c Φ => Subtype.ext (map_smul (transformAmb R) c Φ.1) }
-  transformLie_id := by ext Φ a; simp [transformAmb, transformCoord_one]
-  transformLie_mul := fun R₁ R₂ _ _ => by
-    ext Φ a; simp [transformAmb, transformCoord_mul]
-  transformLie_F := fun R μ ν _ => Subtype.ext (transformAmb_FVec L R μ ν)
-  transformLie_covDeriv := fun R μ Φ _ => Subtype.ext (transformAmb_covDerivAmb L R μ Φ.1)
-  transformLie_bracket := fun R Φ Ψ => Subtype.ext (transformAmb_bracketAmb L R Φ.1 Ψ.1)
+    { toFun := fun Φ => ⟨transformAmb (effectiveTransformMat R) Φ.1,
+        transformAmb_inLiePoly L (effectiveTransformMat R) Φ.2⟩
+      map_add' := fun Φ Ψ => Subtype.ext (map_add (transformAmb (effectiveTransformMat R)) Φ.1 Ψ.1)
+      map_smul' := fun c Φ => Subtype.ext (map_smul (transformAmb (effectiveTransformMat R)) c Φ.1) }
+  transformLie_id := by
+    ext Φ a
+    simp [effectiveTransformMat_one, transformAmb, transformCoord_one]
+  transformLie_mul := fun R₁ R₂ h1 h2 => by
+    ext Φ a
+    simp [effectiveTransformMat_lorentz_mul R₁ R₂ h1 h2, transformAmb, transformCoord_mul]
+  transformLie_F := fun R μ ν hL => Subtype.ext (by
+    rw [effectiveTransformMat_of_lorentz R hL]
+    simpa [Matrix.map_apply, Complex.ofReal_mul] using
+      transformAmb_FVec L (R.map Complex.ofReal) μ ν)
+  transformLie_covDeriv := fun R μ Φ hL => Subtype.ext (by
+    rw [effectiveTransformMat_of_lorentz R hL]
+    simpa [Matrix.map_apply] using
+      transformAmb_covDerivAmb L (R.map Complex.ofReal) μ Φ.1)
+  transformLie_bracket := fun R Φ Ψ => Subtype.ext
+    (transformAmb_bracketAmb L (effectiveTransformMat R) Φ.1 Ψ.1)
+  transformLie_euclid_mul := fun R₁ R₂ h1 h2 => by
+    ext Φ a
+    simp [effectiveTransformMat_euclid_mul R₁ R₂ h1 h2, transformAmb, transformCoord_mul]
+  transformLie_euclid_F := fun R μ ν hO _ => Subtype.ext (by
+    rw [effectiveTransformMat_of_ortho R hO]
+    exact transformAmb_FVec L (wickRotateMatrix R) μ ν)
+  transformLie_euclid_covDeriv := fun R μ Φ hO _ => Subtype.ext (by
+    rw [effectiveTransformMat_of_ortho R hO]
+    exact transformAmb_covDerivAmb L (wickRotateMatrix R) μ Φ.1)
   transform := fun R =>
-    { toFun := fun P => ⟨transformCoord R P.1, transformCoord_inPoly L R P.2⟩
-      map_add' := fun P Q => Subtype.ext (map_add (transformCoord R) P.1 Q.1)
-      map_smul' := fun c P => Subtype.ext (AlgHom.map_smul_of_tower (transformCoord R) c P.1) }
-  transform_id := by ext P; simp [transformCoord_one]
-  transform_mul := fun R₁ R₂ _ _ => by ext P; simp [transformCoord_mul]
-  transform_one := fun R => Subtype.ext (map_one (transformCoord R))
-  transform_prod := fun R P Q => Subtype.ext (map_mul (transformCoord R) P.1 Q.1)
+    { toFun := fun P => ⟨transformCoord (effectiveTransformMat R) P.1,
+        transformCoord_inPoly L (effectiveTransformMat R) P.2⟩
+      map_add' := fun P Q => Subtype.ext (map_add (transformCoord (effectiveTransformMat R)) P.1 Q.1)
+      map_smul' := fun c P => Subtype.ext
+        (AlgHom.map_smul_of_tower (transformCoord (effectiveTransformMat R)) c P.1) }
+  transform_id := by ext P; simp [effectiveTransformMat_one, transformCoord_one]
+  transform_mul := fun R₁ R₂ h1 h2 => by
+    ext P; simp [effectiveTransformMat_lorentz_mul R₁ R₂ h1 h2, transformCoord_mul]
+  transform_euclid_mul := fun R₁ R₂ h1 h2 => by
+    ext P; simp [effectiveTransformMat_euclid_mul R₁ R₂ h1 h2, transformCoord_mul]
+  transform_one := fun R => Subtype.ext (map_one (transformCoord (effectiveTransformMat R)))
+  transform_prod := fun R P Q => Subtype.ext
+    (map_mul (transformCoord (effectiveTransformMat R)) P.1 Q.1)
   transform_trace_pair := fun R Φ Ψ => Subtype.ext (by
     simp [tracePairAmb, transformAmb, map_sum, map_mul])
   transform_inv_contract := fun R m T hT Φ => Subtype.ext (by
     simp [invContractAmb, transformAmb, map_sum, AlgHom.map_smul_of_tower, map_prod])
-  transform_dim := fun R P => coordWdeg_transformCoord_le R P.1
+  transform_dim := fun R P => coordWdeg_transformCoord_le (effectiveTransformMat R) P.1
   conj_inv_contract_F := fun m T hT μ ν => Subtype.ext (by
     have h_smul : ∀ (r : ℝ) (f : CoordPoly d), coordConj ((r : ℂ) • f) = (r : ℂ) • coordConj f := by
       intro r f
@@ -3347,22 +3492,80 @@ noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
     change (48 * (Module.finrank ℝ L.Lie : ℝ) / (Real.pi ^ 4)) *
       (polyNormSq (trFSqAmb L) / polyNormSq (trFSqAmb L)) = _
     rw [div_self h4, mul_one]
-  anomalous_exponent := fun _ => 0
-  anomalous_tr_F_sq := rfl
-  anomalous_stress_energy := fun _ _ => rfl
+  anomalous_exponent := fun P => if P.1 = trFSqAmb L then 2 else 0
+  anomalous_tr_F_sq := by simp
+  anomalous_stress_energy := fun μ ν => by
+    have hne : stressEnergyAmb L μ ν ≠ trFSqAmb L := by
+      intro heq
+      let i0 : Fin d := ⟨0, L.hd⟩
+      let ev : CoordPoly d →ₐ[ℂ] ℂ :=
+        MvPolynomial.aeval (fun v : JetVar d => if v = ({(0 : Fin 4)}, (1 : Fin 4), i0) then (1 : ℂ) else 0)
+      have hF : ∀ (α β : Fin 4) (a : Fin d),
+          ev (FVec L α β a) =
+            if a = i0 then (if α = 0 ∧ β = 1 then 1 else if β = 0 ∧ α = 1 then -1 else 0) else 0 := by
+        intro α β a
+        simp only [FVec, AComp, map_add, map_sub, map_sum, AlgHom.map_smul_of_tower, map_mul,
+          coordDeriv_X, MvPolynomial.aeval_X, ev]
+        have hzero_nl :
+            ∑ b : Fin d, ∑ c : Fin d,
+              ((structConst L a b c : ℝ) : ℂ) •
+                ((if ((0 : Multiset (Fin 4)), α, b) = ({(0 : Fin 4)}, (1 : Fin 4), i0) then (1 : ℂ) else 0) *
+                 (if ((0 : Multiset (Fin 4)), β, c) = ({(0 : Fin 4)}, (1 : Fin 4), i0) then (1 : ℂ) else 0)) = 0 := by
+          refine Finset.sum_eq_zero fun b _ => Finset.sum_eq_zero fun c _ => ?_
+          have hne0 : ((0 : Multiset (Fin 4)), α, b) ≠ ({(0 : Fin 4)}, (1 : Fin 4), i0) := by
+            intro h
+            have h1 : (0 : Multiset (Fin 4)) = {(0 : Fin 4)} := congrArg Prod.fst h
+            exact Multiset.singleton_ne_zero (0 : Fin 4) h1.symm
+          simp [hne0]
+        rw [hzero_nl, add_zero]
+        by_cases ha : a = i0
+        · subst ha
+          fin_cases α <;> fin_cases β <;> simp
+        · simp [ha]
+      have htp : ∀ (α β γ δ : Fin 4),
+          ev (tracePairAmb (FVec L α β) (FVec L γ δ)) =
+            (if α = 0 ∧ β = 1 then 1 else if β = 0 ∧ α = 1 then -1 else 0) *
+            (if γ = 0 ∧ δ = 1 then 1 else if δ = 0 ∧ γ = 1 then -1 else 0) := by
+        intro α β γ δ
+        simp only [tracePairAmb, map_sum, map_mul, hF]
+        rw [Finset.sum_eq_single i0]
+        · simp
+        · intro a _ ha; simp [ha]
+        · intro h; exact absurd (Finset.mem_univ i0) h
+      have htr : ev (trFSqAmb L) = -2 := by
+        simp only [trFSqAmb, map_sum, AlgHom.map_smul_of_tower, htp]
+        simp only [Fin.sum_univ_four, Fin.isValue, minkowskiMetric, vec4, ofCoords, toCoords,
+          Matrix.diagonal_apply]
+        norm_num
+      have hse := congrArg ev heq
+      rw [htr] at hse
+      simp only [stressEnergyAmb, map_add, map_sum, AlgHom.map_smul_of_tower, htp, htr] at hse
+      fin_cases μ <;> fin_cases ν <;>
+        (simp only [Fin.sum_univ_four, Fin.isValue, minkowskiMetric, vec4, ofCoords, toCoords,
+          Matrix.diagonal_apply] at hse; norm_num at hse)
+    simp [hne]
   ope_coeff := fun P Q R z =>
     if z = 0 then 0
     else ((‖z‖ : ℝ) : ℂ) ^ ((coordWdeg R.1 : ℤ) - (coordWdeg P.1 : ℤ) - (coordWdeg Q.1 : ℤ))
-  ope_coeff_scaling := fun P Q R scale z hscale => by
-    have hzpow : ∀ (a b : ℂ) (n : ℤ), (a * b) ^ n = a ^ n * b ^ n := mul_zpow
-    by_cases hz : z = 0
-    · simp [hz]
-    · have hsz : scale • z ≠ 0 := smul_ne_zero hscale.ne' hz
-      have hnorm : ((‖scale • z‖ : ℝ) : ℂ) = (scale : ℂ) * ((‖z‖ : ℝ) : ℂ) := by
-        rw [norm_smul, Real.norm_of_nonneg hscale.le, Complex.ofReal_mul]
-      simp only [hz, hsz, ↓reduceIte, hnorm]
-      exact hzpow (scale : ℂ) ((‖z‖ : ℝ) : ℂ)
-        ((coordWdeg R.1 : ℤ) - (coordWdeg P.1 : ℤ) - (coordWdeg Q.1 : ℤ))
+  ope_coeff_scaling := fun P Q R z hz ε hε => by
+    let e : ℤ := (coordWdeg R.1 : ℤ) - (coordWdeg P.1 : ℤ) - (coordWdeg Q.1 : ℤ)
+    refine ⟨‖z‖ ^ (e : ℝ), 1, Real.rpow_nonneg (norm_nonneg z) _, zero_lt_one, ?_⟩
+    intro scale hs_pos hs_le
+    have hsz : scale • z ≠ 0 := smul_ne_zero hs_pos.ne' hz
+    have hnorm : ((‖scale • z‖ : ℝ) : ℂ) = (scale : ℂ) * ((‖z‖ : ℝ) : ℂ) := by
+      rw [norm_smul, Real.norm_of_nonneg hs_pos.le, Complex.ofReal_mul]
+    have h_lhs : ‖if scale • z = 0 then (0 : ℂ) else ((‖scale • z‖ : ℝ) : ℂ) ^ e‖ =
+        ‖z‖ ^ (e : ℝ) * scale ^ (e : ℝ) := by
+      simp only [hsz, ↓reduceIte, hnorm, norm_zpow, norm_mul, Complex.norm_real,
+        Real.norm_of_nonneg hs_pos.le, Real.norm_of_nonneg (norm_nonneg z), mul_zpow]
+      rw [← Real.rpow_intCast scale e, ← Real.rpow_intCast ‖z‖ e, mul_comm]
+    rw [h_lhs]
+    have hpow : scale ^ (e : ℝ) ≤ scale ^ ((e : ℝ) - ε) :=
+      Real.rpow_le_rpow_of_exponent_ge hs_pos hs_le (by linarith)
+    have he_cast : (e : ℝ) = (coordWdeg R.1 : ℝ) - (coordWdeg P.1 : ℝ) - (coordWdeg Q.1 : ℝ) := by
+      simp [e]
+    rw [← he_cast]
+    exact mul_le_mul_of_nonneg_left hpow (Real.rpow_nonneg (norm_nonneg z) _)
 
 end BuildCurvature
 
@@ -4860,6 +5063,7 @@ private theorem su3_has_lie_algebra :
     su3_hasDerivAt_adjoint_exp, U, V, hU_open, h0U, hV_open, h1V, hBij, h_log_cont,
     h_left, h_right, h_open_img⟩
 
+set_option maxHeartbeats 600000 in
 private theorem su3_admits_lie_group : AdmitsLieGroupStructure SU3 := by
   classical
   obtain ⟨log, U, V, V₀, φ, hU_open, h0U, hV_open, h1V, hV₀_open, h1V₀, hV_sub, hBij,
@@ -5008,9 +5212,13 @@ private theorem su3_admits_lie_group : AdmitsLieGroupStructure SU3 := by
       -- Let's check exact nhds of (0, 0)
       have h_cont_inner : Continuous (fun p : EuclideanSpace ℝ (Fin 8) × EuclideanSpace ℝ (Fin 8) =>
           (g₀ * h₀)⁻¹ * ((g₀ * su3Exp (e.symm p.1)) * (h₀ * su3Exp (e.symm p.2)))) := by
-        refine continuous_const.mul ((continuous_const.mul ?_).mul (continuous_const.mul ?_))
-        · exact su3Exp_continuous.comp (e.symm.continuous.comp continuous_fst)
-        · exact su3Exp_continuous.comp (e.symm.continuous.comp continuous_snd)
+        have hf1 : Continuous (fun p : EuclideanSpace ℝ (Fin 8) × EuclideanSpace ℝ (Fin 8) =>
+            g₀ * su3Exp (e.symm p.1)) :=
+          (continuous_const_mul g₀).comp (su3Exp_continuous.comp (e.symm.continuous.comp continuous_fst))
+        have hf2 : Continuous (fun p : EuclideanSpace ℝ (Fin 8) × EuclideanSpace ℝ (Fin 8) =>
+            h₀ * su3Exp (e.symm p.2)) :=
+          (continuous_const_mul h₀).comp (su3Exp_continuous.comp (e.symm.continuous.comp continuous_snd))
+        exact (continuous_const_mul (g₀ * h₀)⁻¹).comp (hf1.mul hf2)
       have h_nhds_V : (fun p : EuclideanSpace ℝ (Fin 8) × EuclideanSpace ℝ (Fin 8) =>
           (g₀ * h₀)⁻¹ * ((g₀ * su3Exp (e.symm p.1)) * (h₀ * su3Exp (e.symm p.2)))) ⁻¹' V ∈
           nhds (0, 0) := by
@@ -5502,40 +5710,33 @@ private theorem su2Inner_bracket_eq (A B C D : LieSU 2) :
     su2Inner ⁅A, B⁆ ⁅C, D⁆ =
       -2 * (Matrix.trace ((A.1 * B.1 - B.1 * A.1) * (C.1 * D.1 - D.1 * C.1))).re := rfl
 
-private theorem su2_ad_trace_row0 (b : Fin 3) :
-    ∑ k : Fin 3, su2Inner ⁅su2Basis b, su2Basis k⁆ ⁅su2Basis 0, su2Basis k⁆ =
-      if (0 : Fin 3) = b then 2 else 0 := by
-  simp_rw [su2Inner_bracket_eq]
-  fin_cases b <;>
-    (simp only [Fin.sum_univ_three, su2Basis];
-     simp [su2BasisMat, Matrix.trace, Fin.sum_univ_two, Matrix.mul_apply,
-       Complex.mul_re, Complex.I_sq, Complex.I_mul_I]; try ring)
-
-private theorem su2_ad_trace_row1 (b : Fin 3) :
-    ∑ k : Fin 3, su2Inner ⁅su2Basis b, su2Basis k⁆ ⁅su2Basis 1, su2Basis k⁆ =
-      if (1 : Fin 3) = b then 2 else 0 := by
-  simp_rw [su2Inner_bracket_eq]
-  fin_cases b <;>
-    (simp only [Fin.sum_univ_three, su2Basis];
-     simp [su2BasisMat, Matrix.trace, Fin.sum_univ_two, Matrix.mul_apply,
-       Complex.mul_re, Complex.I_sq, Complex.I_mul_I]; try ring)
-
-private theorem su2_ad_trace_row2 (b : Fin 3) :
-    ∑ k : Fin 3, su2Inner ⁅su2Basis b, su2Basis k⁆ ⁅su2Basis 2, su2Basis k⁆ =
-      if (2 : Fin 3) = b then 2 else 0 := by
-  simp_rw [su2Inner_bracket_eq]
-  fin_cases b <;>
-    (simp only [Fin.sum_univ_three, su2Basis];
-     simp [su2BasisMat, Matrix.trace, Fin.sum_univ_two, Matrix.mul_apply,
-       Complex.mul_re, Complex.I_sq, Complex.I_mul_I]; try ring)
-
 private theorem su2_ad_trace_basis (i j : Fin 3) :
     ∑ k : Fin 3, su2Inner ⁅su2Basis j, su2Basis k⁆ ⁅su2Basis i, su2Basis k⁆ =
       if i = j then 2 else 0 := by
-  fin_cases i
-  · exact su2_ad_trace_row0 j
-  · exact su2_ad_trace_row1 j
-  · exact su2_ad_trace_row2 j
+  have h01 : ⁅su2Basis 0, su2Basis 1⁆ = su2Basis 2 := by
+    apply Subtype.ext
+    change (su2Basis 0).1 * (su2Basis 1).1 - (su2Basis 1).1 * (su2Basis 0).1 = (su2Basis 2).1
+    ext r c; fin_cases r <;> fin_cases c <;>
+      (simp [su2Basis, su2BasisMat, Matrix.mul_apply, Fin.sum_univ_two, Complex.I_sq, Complex.I_mul_I];
+       try ring; try norm_num [Complex.I_sq])
+  have h12 : ⁅su2Basis 1, su2Basis 2⁆ = su2Basis 0 := by
+    apply Subtype.ext
+    change (su2Basis 1).1 * (su2Basis 2).1 - (su2Basis 2).1 * (su2Basis 1).1 = (su2Basis 0).1
+    ext r c; fin_cases r <;> fin_cases c <;>
+      (simp [su2Basis, su2BasisMat, Matrix.mul_apply, Fin.sum_univ_two, Complex.I_sq, Complex.I_mul_I];
+       try ring; try norm_num [Complex.I_sq])
+  have h20 : ⁅su2Basis 2, su2Basis 0⁆ = su2Basis 1 := by
+    apply Subtype.ext
+    change (su2Basis 2).1 * (su2Basis 0).1 - (su2Basis 0).1 * (su2Basis 2).1 = (su2Basis 1).1
+    ext r c; fin_cases r <;> fin_cases c <;>
+      (simp [su2Basis, su2BasisMat, Matrix.mul_apply, Fin.sum_univ_two, Complex.I_sq, Complex.I_mul_I];
+       try ring; try norm_num [Complex.I_sq])
+  have h10 : ⁅su2Basis 1, su2Basis 0⁆ = -su2Basis 2 := by rw [← lie_skew, h01]
+  have h21 : ⁅su2Basis 2, su2Basis 1⁆ = -su2Basis 0 := by rw [← lie_skew, h12]
+  have h02 : ⁅su2Basis 0, su2Basis 2⁆ = -su2Basis 1 := by rw [← lie_skew, h20]
+  fin_cases i <;> fin_cases j <;>
+    (simp [Fin.sum_univ_three, lie_self, h01, h12, h20, h10, h21, h02, su2Basis_orthonormal];
+     try norm_num)
 
 private theorem su2_killing_casimir (X Y : LieSU 2) :
     LinearMap.trace ℝ (LieSU 2)
@@ -6443,6 +6644,7 @@ private theorem su2_has_lie_algebra :
     su2_hasDerivAt_adjoint_exp, U, V, hU_open, h0U, hV_open, h1V, hBij, h_log_cont,
     h_left, h_right, h_open_img⟩
 
+set_option maxHeartbeats 600000 in
 private theorem su2_admits_lie_group : AdmitsLieGroupStructure SU2 := by
   classical
   obtain ⟨log, U, V, V₀, φ, hU_open, h0U, hV_open, h1V, hV₀_open, h1V₀, hV_sub, hBij,

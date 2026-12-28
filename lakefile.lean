@@ -6,7 +6,7 @@ package "yang-mills-lean4" where
   keywords := #["yang-mills", "mass-gap", "formalization", "lean4"]
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @ "v4.33.1"
+  "https://github.com/leanprover-community/mathlib4.git" @ "v4.36.0"
 
 @[default_target]
 lean_lib «MillenniumYangMills» where

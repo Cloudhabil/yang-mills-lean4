@@ -146,7 +146,7 @@ theorem tensorSeminormProd_mono (s : ℕ) {n : ℕ}
     (h_le : ∀ i : Fin n, SchwartzMap.seminorm ℝ s s (f i) ≤ SchwartzMap.seminorm ℝ s s (g i)) :
     tensorSeminormProd s f ≤ tensorSeminormProd s g := by
   unfold tensorSeminormProd
-  apply Finset.prod_le_prod
+  apply Finset.prod_le_prod₀
   · intro i _hi
     exact apply_nonneg (SchwartzMap.seminorm ℝ s s) (f i)
   · intro i _hi
@@ -707,7 +707,7 @@ theorem appendix_integrand_schwartz_bound
       (schwartzIntegrationFactor p.s n ^ n) * tensorSeminormProd p.s f := by
     have h_step : ∏ i : Fin n, ((1 + ‖x i‖ ^ 2) ^ (p.s * n) * ‖(f i : EuclideanSpace4 → ℂ) (x i)‖) ≤
         ∏ i : Fin n, (schwartzIntegrationFactor p.s n * SchwartzMap.seminorm ℝ p.s p.s (f i)) := by
-      apply Finset.prod_le_prod
+      apply Finset.prod_le_prod₀
       · intro i _
         have h1 : 0 ≤ (1 + ‖x i‖ ^ 2) ^ (p.s * n) := by positivity
         have h2 : 0 ≤ ‖(f i : EuclideanSpace4 → ℂ) (x i)‖ := norm_nonneg _
@@ -1518,11 +1518,16 @@ theorem os2_discharges_hypothesis_c3
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -1538,7 +1543,7 @@ theorem os2_discharges_hypothesis_c3
     ∃ (os : OsterwalderSchraderYangMills G Curv), m_gap ≤ os.mass_rate :=
   constructive_c3_discharge_from_balaban_hierarchy
     Curv lat lambda_ym h_rg m_gap hm h_c2
-    H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_af
+    H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
 
 /-- Theorem (Constructive Discharge of Hypothesis C3 across all Scales):
     Discharges `HypothesisC3_ContinuumLimitPreservesGap` using the multiscale hierarchy. -/
@@ -1586,11 +1591,16 @@ theorem os2_discharges_c3_of_hierarchy
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -1605,7 +1615,7 @@ theorem os2_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   constructive_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_af
+    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
 
 /-! ============================================================================
     SECTION 10: ANTI-DUMMY CERTIFICATION & KERNEL AXIOM AUDIT

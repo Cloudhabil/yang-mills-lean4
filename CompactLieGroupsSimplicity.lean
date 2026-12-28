@@ -824,9 +824,11 @@ private lemma su3_su2_decomp (g : SU3) :
       have h21 := congrArg (fun M : Matrix (Fin 3) (Fin 3) ℂ => M 2 1) hU_g2
       have h22 := congrArg (fun M : Matrix (Fin 3) (Fin 3) ℂ => M 2 2) hU_g2
       simp [Matrix.mul_apply, Fin.sum_univ_three, hg2_row0.1, hg2_row0.2] at h11 h12 h21 h22
-      fin_cases i <;> fin_cases j <;>
-        simp [A3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply] <;>
-        first | exact h11 | exact h12 | exact h21 | exact h22
+      fin_cases i <;> fin_cases j
+      · simpa [A3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply] using h11
+      · simpa [A3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply] using h12
+      · simpa [A3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply] using h21
+      · simpa [A3, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply] using h22
     · rw [Matrix.det_fin_two]
       rw [Matrix.det_fin_three] at hdet_g2
       simp [hg2_00, hg2_10, hg2_20] at hdet_g2

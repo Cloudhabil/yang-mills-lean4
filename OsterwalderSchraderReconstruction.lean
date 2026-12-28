@@ -371,6 +371,18 @@ structure ConstructiveSchwingerHierarchy
     DisjointSupports f →
     schwinger_smeared n ops f =
       ∫ x : Fin n → EuclideanSpace4, (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * schwinger n ops x
+  /-- Multilinearity in Local Curvature Labels -/
+  local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+    (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (x : Fin n → EuclideanSpace4),
+    schwinger n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
+      c1 * schwinger n (Function.update ops i (.localCurv P1)) x +
+      c2 * schwinger n (Function.update ops i (.localCurv P2)) x
+  /-- Multilinearity of Smeared Schwinger Distributions in Local Curvature Labels -/
+  smeared_local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+    (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+    schwinger_smeared n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) f =
+      c1 * schwinger_smeared n (Function.update ops i (.localCurv P1)) f +
+      c2 * schwinger_smeared n (Function.update ops i (.localCurv P2)) f
   /-- Normalization of 0-point function S₀ = 1 -/
   schwinger_zero : ∀ (ops : Fin 0 → ObservableLabel G Curv) (x : Fin 0 → EuclideanSpace4),
     schwinger 0 ops x = 1
@@ -509,11 +521,16 @@ def constructive_os_of_balaban_hierarchy
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -531,9 +548,12 @@ def constructive_os_of_balaban_hierarchy
   schwinger_smeared := H.schwinger_smeared
   schwinger_smeared_linear := H.smeared_linear
   schwinger_smeared_integral_compat := H.integral_compat
+  schwinger_local_linear := H.local_linear
+  schwinger_smeared_local_linear := H.smeared_local_linear
   schwinger_zero := H.schwinger_zero
   os0_temperedness := constructive_hierarchy_satisfies_os0_temperedness H
   os1_euclidean_invariance := h_os1
+  os_field_non_trivial := h_non_trivial
   os2_reflection_positivity := h_os2
   os3_permutation_symmetry := h_os3
   mass_rate := m_rate
@@ -592,11 +612,16 @@ theorem constructive_c3_discharge_from_balaban_hierarchy
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -611,7 +636,7 @@ theorem constructive_c3_discharge_from_balaban_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     ∃ (os : OsterwalderSchraderYangMills G Curv), m_gap ≤ os.mass_rate := by
   have h_m_pos : 0 < m_rate := lt_of_lt_of_le h_m h_rate_gap
-  let os := constructive_os_of_balaban_hierarchy H h_os1 h_os2 h_os3 m_rate h_m_pos h_os4 h_af
+  let os := constructive_os_of_balaban_hierarchy H h_os1 h_os2 h_os3 m_rate h_m_pos h_os4 h_non_trivial h_af
   have _h_rg_scale := h_rg.1
   have _h_beta_pos := h_rg.2.1
   have _h_lat_contract : ∀ (L : ℕ) (a : ℝ), 0 < a → L ≥ 2 →
@@ -668,11 +693,16 @@ theorem constructive_discharges_c3_of_hierarchy
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -689,7 +719,7 @@ theorem constructive_discharges_c3_of_hierarchy
   intro h_rg m_gap hm h_c2
   exact constructive_c3_discharge_from_balaban_hierarchy
     Curv lat lambda_ym h_rg m_gap hm h_c2
-    H h_os1 h_os2 h_os3 m_rate (h_dominates m_gap h_c2) h_os4 h_af
+    H h_os1 h_os2 h_os3 m_rate (h_dominates m_gap h_c2) h_os4 h_non_trivial h_af
 
 /-- **Theorem (Constructive Discharge of Hypothesis C3)**:
     Under non-perturbative RG scaling (C1) and uniform lattice transfer gap (C2),
@@ -740,11 +770,16 @@ theorem constructive_discharges_C3
           ‖H.schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           H.schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              H.schwinger m ops2 Y‖ ≤
           C * Real.exp (-m_rate * scale))
-    (h_af : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_af : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -758,7 +793,7 @@ theorem constructive_discharges_C3
         (nhdsWithin 0 (Set.Ioi 0))
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
-  constructive_discharges_c3_of_hierarchy Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_af
+  constructive_discharges_c3_of_hierarchy Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
 
 /-- Pre-constructed input identity for Hypothesis (C3) (backwards compatibility). -/
 theorem constructive_discharges_C3_id
@@ -1922,9 +1957,19 @@ theorem limit_transfer_os2_reflection_positivity
           S_lim (deg r + deg s)
             (safeReflectConcatLabels (ops r) (ops s))
             (safeReflectConcatMixed (X r) (X s))).re) := by
+    have h_fsum : ∀ (s : Finset (Fin m)) (f : Fin m → ℕ → ℂ) (g : Fin m → ℂ),
+        (∀ i ∈ s, Filter.Tendsto (f i) Filter.atTop (nhds (g i))) →
+        Filter.Tendsto (fun k => ∑ i ∈ s, f i k) Filter.atTop (nhds (∑ i ∈ s, g i)) := by
+      intro s f g hfg
+      induction s using Finset.induction_on with
+      | empty => simpa using tendsto_const_nhds
+      | @insert a s ha ih =>
+        simp_rw [Finset.sum_insert ha]
+        exact (hfg a (Finset.mem_insert_self a s)).add
+          (ih fun i hi => hfg i (Finset.mem_insert_of_mem hi))
     refine Complex.continuous_re.continuousAt.tendsto.comp ?_
-    refine tendsto_finset_sum _ fun r _ => ?_
-    refine tendsto_finset_sum _ fun s _ => ?_
+    refine h_fsum Finset.univ _ _ fun r _ => ?_
+    refine h_fsum Finset.univ _ _ fun s _ => ?_
     exact (h_lim (deg r + deg s)
       (safeReflectConcatLabels (ops r) (ops s))
       (safeReflectConcatMixed (X r) (X s))).const_mul _
@@ -1970,7 +2015,7 @@ theorem limit_transfer_os4_exponential_clustering
           ‖S_lat k (n + m)
               (safeReflectConcatLabels ops1 ops2)
               (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-            starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+            S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
               S_lat k m ops2 Y‖ ≤
             C_fg * Real.exp (-m_phys * scale)) :
     ∀ (n m : ℕ)
@@ -1987,7 +2032,7 @@ theorem limit_transfer_os4_exponential_clustering
           ‖S_lim (n + m)
               (safeReflectConcatLabels ops1 ops2)
               (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-            starRingEnd ℂ (S_lim n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+            S_lim n (reverseConjLabels ops1) (reverseReflectConfig X) *
               S_lim m ops2 Y‖ ≤
             C_fg * Real.exp (-m_phys * scale) := by
   intro n m ops1 ops2 X Y a hX hY ha0 ha_norm
@@ -1997,19 +2042,18 @@ theorem limit_transfer_os4_exponential_clustering
       (fun k => ‖S_lat k (n + m)
           (safeReflectConcatLabels ops1 ops2)
           (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-        starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+        S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
           S_lat k m ops2 Y‖)
       Filter.atTop
       (nhds ‖S_lim (n + m)
           (safeReflectConcatLabels ops1 ops2)
           (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-        starRingEnd ℂ (S_lim n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+        S_lim n (reverseConjLabels ops1) (reverseReflectConfig X) *
           S_lim m ops2 Y‖) := by
     refine Filter.Tendsto.norm ?_
     refine (h_lim (n + m) (safeReflectConcatLabels ops1 ops2)
       (safeReflectConcatMixed X (translateConfig (scale • a) Y))).sub ?_
-    exact (continuous_star.continuousAt.tendsto.comp
-      (h_lim n (reverseConjLabels ops1) (reverseReflectConfig X))).mul
+    exact (h_lim n (reverseConjLabels ops1) (reverseReflectConfig X)).mul
       (h_lim m ops2 Y)
   exact le_of_tendsto h_lhs (Filter.Eventually.of_forall fun k => h_bound k scale hscale)
 
@@ -2087,11 +2131,26 @@ noncomputable def os_of_haar_continuum_limit
           ‖S_lat k (n + m)
               (safeReflectConcatLabels ops1 ops2)
               (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-            starRingEnd ℂ (S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+            S_lat k n (reverseConjLabels ops1) (reverseReflectConfig X) *
               S_lat k m ops2 Y‖ ≤
             C_fg * Real.exp (-m_phys * scale))
-    (h_uv : ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    (h_local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+      (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (x : Fin n → EuclideanSpace4),
+      S_lim n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
+        c1 * S_lim n (Function.update ops i (.localCurv P1)) x +
+        c2 * S_lim n (Function.update ops i (.localCurv P2)) x)
+    (h_smeared_local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+      (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      S_smeared n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) f =
+        c1 * S_smeared n (Function.update ops i (.localCurv P1)) f +
+        c2 * S_smeared n (Function.update ops i (.localCurv P2)) f)
+    (h_non_trivial : ∀ (P : Curv.Poly),
+      P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+        0 < toCoords x 0 ∧
+        S_lim 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_uv : ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -2109,6 +2168,8 @@ noncomputable def os_of_haar_continuum_limit
   schwinger_smeared := S_smeared
   schwinger_smeared_linear := h_smeared_linear
   schwinger_smeared_integral_compat := h_smeared_compat
+  schwinger_local_linear := h_local_linear
+  schwinger_smeared_local_linear := h_smeared_local_linear
   schwinger_zero := limit_transfer_schwinger_zero S_lat S_lim h_lim h0
   os0_temperedness := by
     intro k_gen gen
@@ -2161,6 +2222,7 @@ noncomputable def os_of_haar_continuum_limit
               (1 + ∑ i : Fin n, ‖x i‖ ^ 2) ^ (s * n) * (1 + 1 / r) ^ (s * n) := by
             gcongr
   os1_euclidean_invariance := limit_transfer_os1_from_anisotropy_defect S_lat S_lim h_lim h_defect
+  os_field_non_trivial := h_non_trivial
   os2_reflection_positivity := limit_transfer_os2_reflection_positivity S_lat S_lim h_lim h_os2
   os3_permutation_symmetry := limit_transfer_os3_permutation_symmetry S_lat S_lim h_lim h_os3
   mass_rate := m_phys

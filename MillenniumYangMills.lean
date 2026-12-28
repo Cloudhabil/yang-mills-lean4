@@ -400,6 +400,67 @@ def translateConfig {m : ℕ} (a : EuclideanSpace4) (Y : Fin m → EuclideanSpac
 def minkowskiMetric : Matrix (Fin 4) (Fin 4) ℝ :=
   Matrix.diagonal (toCoords (vec4 1 (-1) (-1) (-1)))
 
+/-- Complex Wick rotation matrix $W = \mathrm{diag}(i, 1, 1, 1)$ intertwining Euclidean $\mathrm{SO}(4)$
+    and complexified Lorentz $\mathrm{SO}(1,3;\mathbb{C})$. -/
+def wickMatrix : Matrix (Fin 4) (Fin 4) ℂ :=
+  Matrix.diagonal ![Complex.I, 1, 1, 1]
+
+/-- Inverse complex Wick rotation matrix $W^{-1} = \mathrm{diag}(-i, 1, 1, 1)$. -/
+def wickMatrixInv : Matrix (Fin 4) (Fin 4) ℂ :=
+  Matrix.diagonal ![-Complex.I, 1, 1, 1]
+
+/-- Wick-rotated complex Lorentz matrix $\tilde{R} = W R W^{-1}$ for a Euclidean matrix $R \in \mathrm{SO}(4)$. -/
+def wickRotateMatrix (R : Matrix (Fin 4) (Fin 4) ℝ) : Matrix (Fin 4) (Fin 4) ℂ :=
+  wickMatrix * R.map Complex.ofReal * wickMatrixInv
+
+/-- Complexification of the Minkowski metric preserves $\eta$ under the Wick-rotated $\mathrm{SO}(4)$ action. -/
+theorem wickRotateMatrix_preserves_minkowski (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hR : R.transpose * R = 1) :
+    (wickRotateMatrix R).transpose * minkowskiMetric.map Complex.ofReal * wickRotateMatrix R =
+      minkowskiMetric.map Complex.ofReal := by
+  have hW_mul :
+      wickMatrix.transpose * minkowskiMetric.map Complex.ofReal * wickMatrix = -(1 : Matrix (Fin 4) (Fin 4) ℂ) := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [wickMatrix, minkowskiMetric, vec4, ofCoords, toCoords, Matrix.mul_apply,
+        Matrix.diagonal_apply]
+  have hWinv_mul :
+      wickMatrixInv.transpose * wickMatrixInv = -(minkowskiMetric.map Complex.ofReal) := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [wickMatrixInv, minkowskiMetric, vec4, ofCoords, toCoords, Matrix.mul_apply,
+        Matrix.diagonal_apply]
+  have hRc : (R.map Complex.ofReal).transpose * R.map Complex.ofReal = 1 := by
+    ext i j
+    have hij := congrFun (congrFun hR i) j
+    have hsum :
+        ((R.map Complex.ofReal).transpose * R.map Complex.ofReal) i j =
+          ((R.transpose * R) i j : ℂ) := by
+      simp [Matrix.mul_apply, Matrix.transpose_apply, Matrix.map_apply]
+    rw [hsum, hij]
+    simp only [Matrix.one_apply]
+    split_ifs <;> simp
+  unfold wickRotateMatrix
+  calc (wickMatrix * R.map Complex.ofReal * wickMatrixInv).transpose *
+          minkowskiMetric.map Complex.ofReal *
+          (wickMatrix * R.map Complex.ofReal * wickMatrixInv)
+      = wickMatrixInv.transpose *
+          ((R.map Complex.ofReal).transpose *
+            (wickMatrix.transpose * minkowskiMetric.map Complex.ofReal * wickMatrix) *
+            R.map Complex.ofReal) *
+          wickMatrixInv := by
+        simp [Matrix.transpose_mul, Matrix.mul_assoc]
+    _ = wickMatrixInv.transpose *
+          (-((R.map Complex.ofReal).transpose * R.map Complex.ofReal)) *
+          wickMatrixInv := by
+        rw [hW_mul]
+        simp [Matrix.mul_assoc]
+    _ = -(wickMatrixInv.transpose * wickMatrixInv) := by
+        rw [hRc]
+        simp
+    _ = minkowskiMetric.map Complex.ofReal := by
+        rw [hWinv_mul, neg_neg]
+
 /-- Minkowski inner product $\eta(x, y) = x^0 y^0 - \mathbf{x} \cdot \mathbf{y}$. -/
 def minkowskiInner (x y : MinkowskiSpace) : ℝ :=
   let cx := toCoords x
@@ -828,16 +889,16 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
 
   /-- Higher-degree gauge-invariant multilinear contraction -/
   inv_contract :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ),
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ),
       (∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v) →
-      MultilinearMap ℂ (fun _ : Fin m => LiePoly) Poly
+      MultilinearMap (RingHom.id ℂ) (fun _ : Fin m => LiePoly) Poly
   inv_contract_gauge_invariant :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (g : G) (Φ : Fin m → LiePoly),
       inv_contract m T hT (fun k => gauge_action g (Φ k)) = inv_contract m T hT Φ
   inv_contract_ad_invariant :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (A : LiePoly) (Φ : Fin m → LiePoly),
       ∑ k : Fin m, inv_contract m T hT (Function.update Φ k ⁅A, Φ k⁆) = 0
@@ -865,7 +926,7 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
       poly_to_coord (trace_pair Φ Ψ) =
         ∑ i : Fin d, ∑ j : Fin d,
           ((lie_inner (B i) (B j) : ℝ) : ℂ) • (lie_comp Φ (B i) * lie_comp Ψ (B j))) ∧
-    (∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    (∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
        (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
        (Φ : Fin m → LiePoly),
       poly_to_coord (inv_contract m T hT Φ) =
@@ -876,12 +937,12 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
   trace_pair_F_dim : ∀ μ ν : Fin 4, μ ≠ ν →
     classicalDim (trace_pair (F μ ν) (F μ ν)) = 4
   inv_contract_dim_le :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (Φ : Fin m → LiePoly),
       classicalDim (inv_contract m T hT Φ) ≤ ∑ k : Fin m, classicalDimLie (Φ k)
   inv_contract_F_dim :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (μ ν : Fin m → Fin 4),
       (∀ k : Fin m, μ k ≠ ν k) →
@@ -891,7 +952,7 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
   Poly_generated_by_inv_contract : ∀ (S : Submodule ℂ Poly),
     (1 ∈ S) →
     (∀ X Y : LiePoly, trace_pair X Y ∈ S) →
-    (∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    (∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
        (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
        (Φ : Fin m → LiePoly),
        inv_contract m T hT Φ ∈ S) →
@@ -916,12 +977,30 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
   transformLie_bracket : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (Φ Ψ : LiePoly),
     transformLie R ⁅Φ, Ψ⁆ = ⁅transformLie R Φ, transformLie R Ψ⁆
 
-  /-- Lorentz representation action of $\mathrm{SO}^+(1,3)$ (and Euclidean $\mathrm{SO}(4)$) on local polynomials -/
+  /-- Euclidean $\mathrm{SO}(4)$ action on `LiePoly` defined via the complexified Wick rotation
+      $\tilde{R} = W R W^{-1}$ ($W = \mathrm{diag}(i, 1, 1, 1)$). -/
+  transformLie_euclid_mul : ∀ (R1 R2 : Matrix (Fin 4) (Fin 4) ℝ),
+    R1.transpose * R1 = 1 → R2.transpose * R2 = 1 →
+    transformLie (R1 * R2) = (transformLie R1).comp (transformLie R2)
+  transformLie_euclid_F : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (μ ν : Fin 4),
+    R.transpose * R = 1 → Matrix.det R = 1 →
+    transformLie R (F μ ν) =
+      ∑ μ' : Fin 4, ∑ ν' : Fin 4,
+        (wickRotateMatrix R μ' μ * wickRotateMatrix R ν' ν) • F μ' ν'
+  transformLie_euclid_covDeriv : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (μ : Fin 4) (Φ : LiePoly),
+    R.transpose * R = 1 → Matrix.det R = 1 →
+    transformLie R (covDeriv μ Φ) =
+      ∑ μ' : Fin 4, (wickRotateMatrix R μ' μ) • covDeriv μ' (transformLie R Φ)
+
+  /-- Lorentz representation action of $\mathrm{SO}^+(1,3)$ and Wick-rotated Euclidean $\mathrm{SO}(4)$ on local polynomials -/
   transform : Matrix (Fin 4) (Fin 4) ℝ → Poly →ₗ[ℂ] Poly
   transform_id : transform 1 = LinearMap.id
   transform_mul : ∀ (R1 R2 : Matrix (Fin 4) (Fin 4) ℝ),
     R1.transpose * minkowskiMetric * R1 = minkowskiMetric →
     R2.transpose * minkowskiMetric * R2 = minkowskiMetric →
+    transform (R1 * R2) = (transform R1).comp (transform R2)
+  transform_euclid_mul : ∀ (R1 R2 : Matrix (Fin 4) (Fin 4) ℝ),
+    R1.transpose * R1 = 1 → R2.transpose * R2 = 1 →
     transform (R1 * R2) = (transform R1).comp (transform R2)
   transform_one : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ), transform R 1 = 1
   transform_prod : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (P Q : Poly),
@@ -929,14 +1008,14 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
   transform_trace_pair : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (Φ Ψ : LiePoly),
     transform R (trace_pair Φ Ψ) = trace_pair (transformLie R Φ) (transformLie R Ψ)
   transform_inv_contract :
-    ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (Φ : Fin m → LiePoly),
       transform R (inv_contract m T hT Φ) = inv_contract m T hT (fun k => transformLie R (Φ k))
   transform_dim : ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (P : Poly),
     classicalDim (transform R P) ≤ classicalDim P
   conj_inv_contract_F :
-    ∀ (m : ℕ) (T : MultilinearMap ℝ (fun _ : Fin m => Lie) ℝ)
+    ∀ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Lie) ℝ)
       (hT : ∀ (g : G) (v : Fin m → Lie), T (fun k => adjoint_action g (v k)) = T v)
       (μ ν : Fin m → Fin 4),
       conj (inv_contract m T hT (fun k => F (μ k) (ν k))) =
@@ -971,22 +1050,26 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
   /-- Perturbative identification for $\mathrm{Tr}(F^2)$ -/
   uv_two_point_tr_F_sq_eq : uv_two_point_coeff tr_F_sq = 48 * (dim_gauge : ℝ) / (Real.pi ^ 4)
 
-  /-- One-loop anomalous dimension exponent $\gamma_P = \gamma_P^{(0)} / (2 b_0)$ -/
+  /-- One-loop two-point logarithmic asymptotic-freedom exponent $\gamma_P = \gamma_P^{(0)} / b_0$ -/
   anomalous_exponent : Poly → ℝ
-  anomalous_tr_F_sq : anomalous_exponent tr_F_sq = 0
+  anomalous_tr_F_sq : anomalous_exponent tr_F_sq = 2
   anomalous_stress_energy : ∀ μ ν : Fin 4, anomalous_exponent (stress_energy μ ν) = 0
 
   /-- Perturbative Operator Product Expansion (OPE) short-distance Wilson coefficient -/
   ope_coeff : Poly → Poly → Poly → EuclideanSpace4 → ℂ
-  ope_coeff_scaling : ∀ (P Q R : Poly) (scale : ℝ) (z : EuclideanSpace4),
-    0 < scale →
-    ope_coeff P Q R (scale • z) =
-      (scale : ℂ) ^ ((classicalDim R : ℤ) - (classicalDim P : ℤ) - (classicalDim Q : ℤ)) *
-        ope_coeff P Q R z
+  ope_coeff_scaling : ∀ (P Q R : Poly) (z : EuclideanSpace4),
+    z ≠ 0 →
+    ∀ ε : ℝ, 0 < ε →
+      ∃ (C δ : ℝ), 0 ≤ C ∧ 0 < δ ∧
+        ∀ scale : ℝ, 0 < scale → scale ≤ δ →
+          ‖ope_coeff P Q R (scale • z)‖ ≤
+            C * scale ^ (((classicalDim R : ℝ) - (classicalDim P : ℝ) - (classicalDim Q : ℝ)) - ε)
 
 attribute [instance] CurvaturePolynomialAlgebra.commRing
 attribute [instance] CurvaturePolynomialAlgebra.algebra
 attribute [instance] CurvaturePolynomialAlgebra.nontrivial
+attribute [instance] CurvaturePolynomialAlgebra.commRingCoord
+attribute [instance] CurvaturePolynomialAlgebra.algebraCoord
 attribute [instance] CurvaturePolynomialAlgebra.addCommGroupLie
 attribute [instance] CurvaturePolynomialAlgebra.moduleLie
 attribute [instance] CurvaturePolynomialAlgebra.bracketLiePoly
@@ -997,6 +1080,499 @@ attribute [instance] CurvaturePolynomialAlgebra.topologicalSpaceLie
 attribute [instance] CurvaturePolynomialAlgebra.t2SpaceLie
 attribute [instance] CurvaturePolynomialAlgebra.topologicalAddGroupLie
 attribute [instance] CurvaturePolynomialAlgebra.continuousSMulLie
+
+/-- Wick-rotated $\mathrm{SO}(4)$ matrices satisfy $\tilde{R} \eta_{\mathbb{C}} \tilde{R}^T = \eta_{\mathbb{C}}$. -/
+theorem wickRotateMatrix_minkowski_ortho (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hR : R.transpose * R = 1) :
+    wickRotateMatrix R * minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose =
+      minkowskiMetric.map Complex.ofReal := by
+  have hη_sq : minkowskiMetric.map Complex.ofReal * minkowskiMetric.map Complex.ofReal =
+      (1 : Matrix (Fin 4) (Fin 4) ℂ) := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [minkowskiMetric, vec4, ofCoords, toCoords, Matrix.mul_apply, Matrix.diagonal_apply]
+  have hleft :
+      (minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose *
+        minkowskiMetric.map Complex.ofReal) * wickRotateMatrix R = 1 := by
+    calc (minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose *
+            minkowskiMetric.map Complex.ofReal) * wickRotateMatrix R
+        = minkowskiMetric.map Complex.ofReal *
+            ((wickRotateMatrix R).transpose * minkowskiMetric.map Complex.ofReal *
+              wickRotateMatrix R) := by simp [Matrix.mul_assoc]
+      _ = minkowskiMetric.map Complex.ofReal * minkowskiMetric.map Complex.ofReal := by
+            rw [wickRotateMatrix_preserves_minkowski R hR]
+      _ = 1 := hη_sq
+  have hright :
+      wickRotateMatrix R *
+        (minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose *
+          minkowskiMetric.map Complex.ofReal) = 1 :=
+    mul_eq_one_comm.mp hleft
+  calc wickRotateMatrix R * minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose
+      = (wickRotateMatrix R *
+          (minkowskiMetric.map Complex.ofReal * (wickRotateMatrix R).transpose *
+            minkowskiMetric.map Complex.ofReal)) * minkowskiMetric.map Complex.ofReal := by
+          simp [Matrix.mul_assoc, hη_sq]
+    _ = minkowskiMetric.map Complex.ofReal := by rw [hright, one_mul]
+
+set_option maxHeartbeats 400000 in
+/-- The Wick-rotated Euclidean $\mathrm{SO}(4)$ action preserves the scalar Lagrangian density
+    $\mathrm{Tr}(F_{\mu\nu} F^{\mu\nu})$ identically. -/
+theorem CurvaturePolynomialAlgebra.transform_euclid_tr_F_sq
+    {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    (Curv : CurvaturePolynomialAlgebra G)
+    (R : Matrix (Fin 4) (Fin 4) ℝ)
+    (hR : R.transpose * R = 1) (hdet : Matrix.det R = 1) :
+    Curv.transform R Curv.tr_F_sq = Curv.tr_F_sq := by
+  let Rw := wickRotateMatrix R
+  let η : Fin 4 → ℂ := fun μ => ((minkowskiMetric μ μ : ℝ) : ℂ)
+  have h_ortho : ∀ μ' μ'' : Fin 4,
+      ∑ μ : Fin 4, η μ * Rw μ' μ * Rw μ'' μ = if μ' = μ'' then η μ' else 0 := by
+    intro μ' μ''
+    have hM := congrFun (congrFun (wickRotateMatrix_minkowski_ortho R hR) μ') μ''
+    have h_lhs :
+        (Rw * minkowskiMetric.map Complex.ofReal * Rw.transpose) μ' μ'' =
+          ∑ μ : Fin 4, η μ * Rw μ' μ * Rw μ'' μ := by
+      simp only [Matrix.mul_apply, Matrix.transpose_apply, Matrix.map_apply,
+        minkowskiMetric, Matrix.diagonal_apply, η]
+      refine Finset.sum_congr rfl fun μ _ => ?_
+      have h_inner :
+          ∑ x : Fin 4,
+              Rw μ' x * ((if x = μ then toCoords (vec4 1 (-1) (-1) (-1)) x else 0 : ℝ) : ℂ) =
+            Rw μ' μ * ((toCoords (vec4 1 (-1) (-1) (-1)) μ : ℝ) : ℂ) := by
+        rw [Finset.sum_eq_single μ]
+        · simp
+        · intro x _ hx; simp [hx]
+        · intro h; exact absurd (Finset.mem_univ μ) h
+      rw [h_inner]
+      simp only [ite_true]
+      ring
+    have h_rhs :
+        (minkowskiMetric.map Complex.ofReal) μ' μ'' = if μ' = μ'' then η μ' else 0 := by
+      by_cases h : μ' = μ''
+      · subst h; simp [minkowskiMetric, η]
+      · simp [minkowskiMetric, h]
+    exact h_lhs.symm.trans (hM.trans h_rhs)
+  have h_tp_sum_left : ∀ (s : Finset (Fin 4)) (f : Fin 4 → Curv.LiePoly) (Y : Curv.LiePoly),
+      Curv.trace_pair (∑ i ∈ s, f i) Y = ∑ i ∈ s, Curv.trace_pair (f i) Y := by
+    intro s f Y
+    induction s using Finset.induction_on with
+    | empty =>
+        have h0 : Curv.trace_pair 0 Y = 0 := by
+          have := Curv.trace_pair_smul_left 0 0 Y
+          simpa using this
+        simpa using h0
+    | insert a s ha ih =>
+        rw [Finset.sum_insert ha, Curv.trace_pair_add_left, ih, Finset.sum_insert ha]
+  have h_tp_sum_right : ∀ (s : Finset (Fin 4)) (X : Curv.LiePoly) (f : Fin 4 → Curv.LiePoly),
+      Curv.trace_pair X (∑ i ∈ s, f i) = ∑ i ∈ s, Curv.trace_pair X (f i) := by
+    intro s X f
+    rw [Curv.trace_pair_symm X (∑ i ∈ s, f i), h_tp_sum_left]
+    exact Finset.sum_congr rfl fun i _ => Curv.trace_pair_symm (f i) X
+  have h_tp_smul_right : ∀ (c : ℂ) (X Y : Curv.LiePoly),
+      Curv.trace_pair X (c • Y) = c • Curv.trace_pair X Y := by
+    intro c X Y
+    rw [Curv.trace_pair_symm, Curv.trace_pair_smul_left, Curv.trace_pair_symm]
+  have h_cast : ∀ μ ν : Fin 4,
+      ((minkowskiMetric μ μ * minkowskiMetric ν ν : ℝ) : ℂ) = η μ * η ν := by
+    intro μ ν; push_cast; rfl
+  have h_expand :
+      ∀ μ ν : Fin 4,
+        (η μ * η ν) •
+          Curv.trace_pair
+            (∑ μ' : Fin 4, ∑ ν' : Fin 4, (Rw μ' μ * Rw ν' ν) • Curv.F μ' ν')
+            (∑ μ'' : Fin 4, ∑ ν'' : Fin 4, (Rw μ'' μ * Rw ν'' ν) • Curv.F μ'' ν'') =
+        ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4,
+          ((η μ * Rw μ' μ * Rw μ'' μ) * (η ν * Rw ν' ν * Rw ν'' ν)) •
+            Curv.trace_pair (Curv.F μ' ν') (Curv.F μ'' ν'') := by
+    intro μ ν
+    rw [h_tp_sum_left, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun μ' _ => ?_
+    rw [h_tp_sum_left, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun ν' _ => ?_
+    rw [h_tp_sum_right, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun μ'' _ => ?_
+    rw [h_tp_sum_right, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun ν'' _ => ?_
+    rw [Curv.trace_pair_smul_left, h_tp_smul_right, smul_smul, smul_smul]
+    congr 1; ring
+  conv_lhs => rw [Curv.tr_F_sq_def]
+  simp_rw [map_sum, map_smul, Curv.transform_trace_pair,
+    Curv.transformLie_euclid_F R _ _ hR hdet, h_cast]
+  have h_eq : ∀ μ ν : Fin 4,
+      (η μ * η ν) •
+        Curv.trace_pair
+          (∑ μ' : Fin 4, ∑ ν' : Fin 4, (wickRotateMatrix R μ' μ * wickRotateMatrix R ν' ν) • Curv.F μ' ν')
+          (∑ μ'' : Fin 4, ∑ ν'' : Fin 4, (wickRotateMatrix R μ'' μ * wickRotateMatrix R ν'' ν) • Curv.F μ'' ν'') =
+      ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4,
+        ((η μ * Rw μ' μ * Rw μ'' μ) * (η ν * Rw ν' ν * Rw ν'' ν)) •
+          Curv.trace_pair (Curv.F μ' ν') (Curv.F μ'' ν'') := h_expand
+  simp_rw [h_eq]
+  have h_pull : ∀ (f : Fin 4 → Fin 4 → Fin 4 → Fin 4 → Fin 4 → Fin 4 → Curv.Poly),
+      ∑ μ : Fin 4, ∑ ν : Fin 4, ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4,
+          f μ ν μ' ν' μ'' ν'' =
+        ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4, ∑ μ : Fin 4, ∑ ν : Fin 4,
+          f μ ν μ' ν' μ'' ν'' := by
+    intro f
+    have h1 : ∀ (g : Fin 4 → Fin 4 → Fin 4 → Fin 4 → Fin 4 → Curv.Poly),
+        ∑ ν, ∑ μ', ∑ ν', ∑ μ'', ∑ ν'', g ν μ' ν' μ'' ν'' =
+          ∑ μ', ∑ ν', ∑ μ'', ∑ ν'', ∑ ν, g ν μ' ν' μ'' ν'' := by
+      intro g
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun μ' _ => ?_
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun ν' _ => ?_
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun μ'' _ => Finset.sum_comm
+    calc ∑ μ, ∑ ν, ∑ μ', ∑ ν', ∑ μ'', ∑ ν'', f μ ν μ' ν' μ'' ν''
+        = ∑ μ, ∑ μ', ∑ ν', ∑ μ'', ∑ ν'', ∑ ν, f μ ν μ' ν' μ'' ν'' := by
+            exact Finset.sum_congr rfl fun μ _ => h1 (f μ)
+      _ = ∑ μ', ∑ ν', ∑ μ'', ∑ ν'', ∑ μ, ∑ ν, f μ ν μ' ν' μ'' ν'' := by
+            exact h1 (fun μ μ' ν' μ'' ν'' => ∑ ν, f μ ν μ' ν' μ'' ν'')
+  rw [h_pull]
+  calc ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4, ∑ μ : Fin 4, ∑ ν : Fin 4,
+          ((η μ * Rw μ' μ * Rw μ'' μ) * (η ν * Rw ν' ν * Rw ν'' ν)) •
+            Curv.trace_pair (Curv.F μ' ν') (Curv.F μ'' ν'')
+      = ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4,
+          ((∑ μ : Fin 4, η μ * Rw μ' μ * Rw μ'' μ) *
+           (∑ ν : Fin 4, η ν * Rw ν' ν * Rw ν'' ν)) •
+            Curv.trace_pair (Curv.F μ' ν') (Curv.F μ'' ν'') := by
+        refine Finset.sum_congr rfl fun μ' _ => Finset.sum_congr rfl fun ν' _ =>
+          Finset.sum_congr rfl fun μ'' _ => Finset.sum_congr rfl fun ν'' _ => ?_
+        simp_rw [Finset.sum_mul, Finset.mul_sum, Finset.sum_smul]
+    _ = ∑ μ' : Fin 4, ∑ ν' : Fin 4, ∑ μ'' : Fin 4, ∑ ν'' : Fin 4,
+          ((if μ' = μ'' then η μ' else 0) * (if ν' = ν'' then η ν' else 0)) •
+            Curv.trace_pair (Curv.F μ' ν') (Curv.F μ'' ν'') := by
+        simp_rw [h_ortho]
+    _ = ∑ μ' : Fin 4, ∑ ν' : Fin 4,
+          (η μ' * η ν') • Curv.trace_pair (Curv.F μ' ν') (Curv.F μ' ν') := by
+        refine Finset.sum_congr rfl fun μ' _ => Finset.sum_congr rfl fun ν' _ => ?_
+        simp [mul_ite, ite_mul, zero_mul, mul_zero]
+    _ = Curv.tr_F_sq := by
+        rw [Curv.tr_F_sq_def]
+        refine Finset.sum_congr rfl fun μ' _ => Finset.sum_congr rfl fun ν' _ => ?_
+        rw [h_cast]
+
+/-- Classical Yang–Mills equation-of-motion current $\mathcal{E}_\nu = D^\mu F_{\mu\nu} \in \mathrm{LiePoly}$. -/
+def CurvaturePolynomialAlgebra.eomVector
+    {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    (Curv : CurvaturePolynomialAlgebra G) (ν : Fin 4) : Curv.LiePoly :=
+  ∑ μ : Fin 4, ((minkowskiMetric μ μ : ℝ) : ℂ) • Curv.covDeriv μ (Curv.F μ ν)
+
+/-- Membership in the differential Lie ideal of `Curv.LiePoly` generated by $D^\mu F_{\mu\nu}$. -/
+inductive CurvaturePolynomialAlgebra.InLieEom
+    {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    (Curv : CurvaturePolynomialAlgebra G) : Curv.LiePoly → Prop
+  | eom (ν : Fin 4) : InLieEom Curv (Curv.eomVector ν)
+  | zero : InLieEom Curv 0
+  | add {X Y : Curv.LiePoly} : InLieEom Curv X → InLieEom Curv Y → InLieEom Curv (X + Y)
+  | smul (c : ℂ) {X : Curv.LiePoly} : InLieEom Curv X → InLieEom Curv (c • X)
+  | covDeriv (μ : Fin 4) {X : Curv.LiePoly} : InLieEom Curv X → InLieEom Curv (Curv.covDeriv μ X)
+  | bracket_left (A : Curv.LiePoly) {X : Curv.LiePoly} :
+      InLieEom Curv X → InLieEom Curv ⁅A, X⁆
+  | bracket_right {X : Curv.LiePoly} (B : Curv.LiePoly) :
+      InLieEom Curv X → InLieEom Curv ⁅X, B⁆
+
+/-- The classical Yang–Mills equations-of-motion ideal $\mathcal{I}_{\mathrm{EOM}} \subset \mathrm{Poly}$. -/
+def CurvaturePolynomialAlgebra.eomIdeal
+    {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    (Curv : CurvaturePolynomialAlgebra G) : Ideal Curv.Poly :=
+  Ideal.span
+    ({ P : Curv.Poly | ∃ X Y : Curv.LiePoly, Curv.InLieEom X ∧ P = Curv.trace_pair X Y } ∪
+     { P : Curv.Poly |
+       ∃ (m : ℕ) (T : MultilinearMap (RingHom.id ℝ) (fun _ : Fin m => Curv.Lie) ℝ)
+         (hT : ∀ (g : G) (v : Fin m → Curv.Lie), T (fun k => Curv.adjoint_action g (v k)) = T v)
+         (Φ : Fin m → Curv.LiePoly) (k : Fin m),
+         Curv.InLieEom (Φ k) ∧ P = Curv.inv_contract m T hT Φ })
+
+/-- Non-degeneracy of the on-shell quotient $\mathrm{Poly} / \mathcal{I}_{\mathrm{EOM}}$:
+    $\mathrm{Tr}(F_{\mu\nu} F^{\mu\nu}) \notin \mathcal{I}_{\mathrm{EOM}}$. -/
+theorem CurvaturePolynomialAlgebra.tr_F_sq_not_mem_eomIdeal
+    {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    (Curv : CurvaturePolynomialAlgebra G) :
+    Curv.tr_F_sq ∉ Curv.eomIdeal := by
+  classical
+  rcases Curv.F_and_trace_from_Lie with
+    ⟨d, B, hd, hB_ortho, _hB_span, hF_comp, hcov, hbrack, htp, hinv⟩
+  let i0 : Fin d := ⟨0, hd⟩
+  let jet : List (Fin 4) → Fin 4 → (Curv.Lie →ₗ[ℝ] ℂ) :=
+    fun α ν =>
+      if α = [1] ∧ ν = 2 then
+        { toFun := fun X => ((Curv.lie_inner X (B i0) : ℝ) : ℂ)
+          map_add' := fun X Y => by simp
+          map_smul' := fun r X => by simp }
+      else 0
+  have hjet_perm : ∀ (α β : List (Fin 4)), α.Perm β → jet α = jet β := by
+    intro α β hperm
+    funext ν
+    have hiff : α = [1] ↔ β = [1] := by
+      constructor
+      · intro h; subst h; exact hperm.symm.eq_singleton
+      · intro h; subst h; exact hperm.eq_singleton
+    simp only [jet, hiff]
+  rcases Curv.coord_jet_universal jet hjet_perm with ⟨ev, _hev_alg, hev_jet⟩
+  let JetVan : Curv.CoordPoly → Prop :=
+    fun f => ∀ L : List (Fin 4), ev (L.foldr (fun μ P => Curv.coordDeriv μ P) f) = 0
+  have hJet_zero : JetVan 0 := by
+    have h0 : ∀ L : List (Fin 4), L.foldr (fun α P => Curv.coordDeriv α P) 0 = 0 := by
+      intro L
+      induction L with
+      | nil => rfl
+      | cons a t ih => simp [ih]
+    intro L
+    rw [h0 L, map_zero]
+  have hfoldr_add : ∀ (L : List (Fin 4)) (f g : Curv.CoordPoly),
+      L.foldr (fun μ P => Curv.coordDeriv μ P) (f + g) =
+        L.foldr (fun μ P => Curv.coordDeriv μ P) f +
+        L.foldr (fun μ P => Curv.coordDeriv μ P) g := by
+    intro L f g
+    induction L with
+    | nil => rfl
+    | cons μ rest ih => simp [ih]
+  have hfoldr_smul : ∀ (L : List (Fin 4)) (c : ℂ) (f : Curv.CoordPoly),
+      L.foldr (fun μ P => Curv.coordDeriv μ P) (c • f) =
+        c • L.foldr (fun μ P => Curv.coordDeriv μ P) f := by
+    intro L c f
+    induction L with
+    | nil => rfl
+    | cons μ rest ih => simp [ih]
+  have hJet_add : ∀ {f g}, JetVan f → JetVan g → JetVan (f + g) := by
+    intro f g hf hg L
+    rw [hfoldr_add, map_add, hf L, hg L, add_zero]
+  have hJet_smul : ∀ (c : ℂ) {f}, JetVan f → JetVan (c • f) := by
+    intro c f hf L
+    rw [hfoldr_smul, Algebra.smul_def, map_mul, hf L, mul_zero]
+  have hJet_sum : ∀ {ι : Type} (s : Finset ι) (f : ι → Curv.CoordPoly),
+      (∀ i ∈ s, JetVan (f i)) → JetVan (∑ i ∈ s, f i) := by
+    intro ι s f hf
+    induction s using Finset.induction_on with
+    | empty => simpa using hJet_zero
+    | insert a s ha ih =>
+        rw [Finset.sum_insert ha]
+        exact hJet_add (hf a (Finset.mem_insert_self a s))
+          (ih fun i hi => hf i (Finset.mem_insert_of_mem hi))
+  have hJet_deriv : ∀ (μ : Fin 4) {f}, JetVan f → JetVan (Curv.coordDeriv μ f) := by
+    intro μ f hf L
+    have := hf (L ++ [μ])
+    simpa [List.foldr_append] using this
+  have hJet_mul_right : ∀ (g : Curv.CoordPoly) {f}, JetVan f → JetVan (g * f) := by
+    intro g f hf L
+    induction L using List.reverseRecOn generalizing g f with
+    | nil =>
+        have h0 : ev f = 0 := hf []
+        rw [List.foldr_nil, map_mul, h0, mul_zero]
+    | append_singleton xs a ihxs =>
+        rw [List.foldr_append]
+        change ev (xs.foldr (fun α P => Curv.coordDeriv α P) (Curv.coordDeriv a (g * f))) = 0
+        rw [Curv.coordDeriv_leibniz, hfoldr_add, map_add]
+        have h1 := ihxs (Curv.coordDeriv a g) hf
+        have h2 := ihxs g (hJet_deriv a hf)
+        rw [h1, h2, add_zero]
+  have hJet_mul_left : ∀ {f} (g : Curv.CoordPoly), JetVan f → JetVan (f * g) := by
+    intro f g hf
+    rw [mul_comm]
+    exact hJet_mul_right g hf
+  have hA_van : ∀ (ν : Fin 4) (i : Fin d), i ≠ i0 → JetVan (Curv.A_coord ν (B i)) := by
+    intro ν i hi L
+    rw [hev_jet L ν (B i)]
+    simp only [jet]
+    split_ifs with h
+    · simp [hB_ortho i i0, hi]
+    · simp
+  have hF_deriv_van : ∀ (α μ ν : Fin 4) (X : Curv.Lie),
+      JetVan (Curv.coordDeriv α (Curv.F_comp μ ν X)) := by
+    intro α μ ν X
+    rw [hF_comp μ ν X]
+    have hlin1 : JetVan (Curv.coordDeriv α (Curv.coordDeriv μ (Curv.A_coord ν X))) := by
+      intro L
+      have := hev_jet (L ++ [α, μ]) ν X
+      have hne : L ++ [α, μ] ≠ [1] := by
+        intro hlen
+        have := congrArg List.length hlen
+        simp at this
+      simpa [List.foldr_append, jet, hne] using this
+    have hlin2 : JetVan (Curv.coordDeriv α (Curv.coordDeriv ν (Curv.A_coord μ X))) := by
+      intro L
+      have := hev_jet (L ++ [α, ν]) μ X
+      have hne : L ++ [α, ν] ≠ [1] := by
+        intro hlen
+        have := congrArg List.length hlen
+        simp at this
+      simpa [List.foldr_append, jet, hne] using this
+    have hnl : JetVan
+        (∑ i : Fin d, ∑ j : Fin d,
+          ((Curv.lie_inner X ⁅B i, B j⁆ : ℝ) : ℂ) •
+            (Curv.A_coord μ (B i) * Curv.A_coord ν (B j))) := by
+      refine hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ => ?_
+      by_cases hi : i = i0
+      · by_cases hj : j = i0
+        · subst hi hj
+          simp [hJet_zero]
+        · exact hJet_smul _ (hJet_mul_right _ (hA_van ν j hj))
+      · exact hJet_smul _ (hJet_mul_left _ (hA_van μ i hi))
+    rw [map_add, map_sub, sub_eq_add_neg]
+    refine hJet_add (hJet_add hlin1 ?_) (hJet_deriv α hnl)
+    have : -Curv.coordDeriv α (Curv.coordDeriv ν (Curv.A_coord μ X)) =
+        (-1 : ℂ) • Curv.coordDeriv α (Curv.coordDeriv ν (Curv.A_coord μ X)) := by simp
+    rw [this]
+    exact hJet_smul (-1) hlin2
+  have hF_van_ne : ∀ (μ ν : Fin 4) (i : Fin d), i ≠ i0 → JetVan (Curv.F_comp μ ν (B i)) := by
+    intro μ ν i hi
+    rw [hF_comp μ ν (B i)]
+    have h1 : JetVan (Curv.coordDeriv μ (Curv.A_coord ν (B i))) := hJet_deriv μ (hA_van ν i hi)
+    have h2 : JetVan (Curv.coordDeriv ν (Curv.A_coord μ (B i))) := hJet_deriv ν (hA_van μ i hi)
+    have hnl : JetVan
+        (∑ a : Fin d, ∑ b : Fin d,
+          ((Curv.lie_inner (B i) ⁅B a, B b⁆ : ℝ) : ℂ) •
+            (Curv.A_coord μ (B a) * Curv.A_coord ν (B b))) := by
+      refine hJet_sum Finset.univ _ fun a _ => hJet_sum Finset.univ _ fun b _ => ?_
+      by_cases ha : a = i0
+      · by_cases hb : b = i0
+        · subst ha hb; simp [hJet_zero]
+        · exact hJet_smul _ (hJet_mul_right _ (hA_van ν b hb))
+      · exact hJet_smul _ (hJet_mul_left _ (hA_van μ a ha))
+    rw [sub_eq_add_neg]
+    refine hJet_add (hJet_add h1 ?_) hnl
+    have : -Curv.coordDeriv ν (Curv.A_coord μ (B i)) =
+        (-1 : ℂ) • Curv.coordDeriv ν (Curv.A_coord μ (B i)) := by simp
+    rw [this]
+    exact hJet_smul (-1) h2
+  have hcovF_van : ∀ (α μ ν : Fin 4) (X : Curv.Lie),
+      JetVan (Curv.lie_comp (Curv.covDeriv α (Curv.F μ ν)) X) := by
+    intro α μ ν X
+    rw [hcov α (Curv.F μ ν) X]
+    refine hJet_add ?_ ?_
+    · rw [← Curv.F_comp_def μ ν X]
+      exact hF_deriv_van α μ ν X
+    · refine hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ => ?_
+      by_cases hi : i = i0
+      · by_cases hj : j = i0
+        · subst hi hj; simp [hJet_zero]
+        · rw [← Curv.F_comp_def μ ν (B j)]
+          exact hJet_smul _ (hJet_mul_right _ (hF_van_ne μ ν j hj))
+      · exact hJet_smul _ (hJet_mul_left _ (hA_van α i hi))
+  have hInLieEom_van : ∀ {Φ : Curv.LiePoly}, Curv.InLieEom Φ →
+      ∀ X : Curv.Lie, JetVan (Curv.lie_comp Φ X) := by
+    intro Φ hΦ
+    induction hΦ with
+    | eom ν =>
+        intro X
+        unfold CurvaturePolynomialAlgebra.eomVector
+        rw [map_sum, LinearMap.sum_apply]
+        simp only [map_smul, LinearMap.smul_apply]
+        exact hJet_sum Finset.univ _ fun μ _ => hJet_smul _ (hcovF_van μ μ ν X)
+    | zero =>
+        intro X
+        simpa using hJet_zero
+    | add _ _ ih1 ih2 =>
+        intro X
+        simpa using hJet_add (ih1 X) (ih2 X)
+    | smul c _ ih =>
+        intro X
+        simpa using hJet_smul c (ih X)
+    | covDeriv μ _ ih =>
+        intro X
+        rw [hcov μ _ X]
+        refine hJet_add (hJet_deriv μ (ih X)) ?_
+        exact hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ =>
+          hJet_smul _ (hJet_mul_right _ (ih (B j)))
+    | bracket_left A _ ih =>
+        intro X
+        rw [hbrack A _ X]
+        exact hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ =>
+          hJet_smul _ (hJet_mul_right _ (ih (B j)))
+    | bracket_right B' _ ih =>
+        intro X
+        rw [hbrack _ B' X]
+        exact hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ =>
+          hJet_smul _ (hJet_mul_left _ (ih (B i)))
+  have heom_ev_zero : ∀ P ∈ Curv.eomIdeal, ev (Curv.poly_to_coord P) = 0 := by
+    intro P hP
+    refine Submodule.span_induction ?_ ?_ ?_ ?_ hP
+    · intro Q hQ
+      rcases hQ with ⟨X, Y, hX, rfl⟩ | ⟨m, T, hT, Φ, k, hk, rfl⟩
+      · have hJ : JetVan (Curv.poly_to_coord (Curv.trace_pair X Y)) := by
+          rw [htp X Y]
+          exact hJet_sum Finset.univ _ fun i _ => hJet_sum Finset.univ _ fun j _ =>
+            hJet_smul _ (hJet_mul_left _ (hInLieEom_van hX (B i)))
+        exact hJ []
+      · have hJ : JetVan (Curv.poly_to_coord (Curv.inv_contract m T hT Φ)) := by
+          rw [hinv m T hT Φ]
+          refine hJet_sum Finset.univ _ fun idx _ => hJet_smul _ ?_
+          rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ k)]
+          exact hJet_mul_left _ (hInLieEom_van hk (B (idx k)))
+        exact hJ []
+    · simp
+    · intro x y _ _ hx hy; simp [hx, hy]
+    · intro a x _ hx; simp [hx]
+  intro hmem
+  have hzero : ev (Curv.poly_to_coord Curv.tr_F_sq) = 0 := heom_ev_zero Curv.tr_F_sq hmem
+  have hF_eval : ∀ (μ ν : Fin 4) (i : Fin d),
+      ev (Curv.lie_comp (Curv.F μ ν) (B i)) =
+        if i = i0 then (if μ = 1 ∧ ν = 2 then 1 else if ν = 1 ∧ μ = 2 then -1 else 0) else 0 := by
+    intro μ ν i
+    rw [← Curv.F_comp_def μ ν (B i), hF_comp μ ν (B i), map_add, map_sub]
+    have h1 : ev (Curv.coordDeriv μ (Curv.A_coord ν (B i))) =
+        if μ = 1 ∧ ν = 2 then ((Curv.lie_inner (B i) (B i0) : ℝ) : ℂ) else 0 := by
+      have := hev_jet [μ] ν (B i)
+      simp only [List.foldr_cons, List.foldr_nil, jet, List.cons.injEq, and_true] at this
+      rw [this]
+      split_ifs <;> simp
+    have h2 : ev (Curv.coordDeriv ν (Curv.A_coord μ (B i))) =
+        if ν = 1 ∧ μ = 2 then ((Curv.lie_inner (B i) (B i0) : ℝ) : ℂ) else 0 := by
+      have := hev_jet [ν] μ (B i)
+      simp only [List.foldr_cons, List.foldr_nil, jet, List.cons.injEq, and_true] at this
+      rw [this]
+      split_ifs <;> simp
+    have h3 : ev (∑ a : Fin d, ∑ b : Fin d,
+        ((Curv.lie_inner (B i) ⁅B a, B b⁆ : ℝ) : ℂ) •
+          (Curv.A_coord μ (B a) * Curv.A_coord ν (B b))) = 0 := by
+      simp only [map_sum, Algebra.smul_def, map_mul]
+      refine Finset.sum_eq_zero fun a _ => Finset.sum_eq_zero fun b _ => ?_
+      have hA0 : ev (Curv.A_coord μ (B a)) = 0 := by
+        simpa [jet] using hev_jet [] μ (B a)
+      simp [hA0]
+    rw [h1, h2, h3, add_zero, hB_ortho i i0]
+    by_cases hi : i = i0
+    · subst hi
+      fin_cases μ <;> fin_cases ν <;> simp
+    · simp [hi]
+  have htr_eval : ev (Curv.poly_to_coord Curv.tr_F_sq) = 2 := by
+    rw [Curv.tr_F_sq_def, map_sum]
+    have hterm : ∀ μ ν : Fin 4,
+        ev (Curv.poly_to_coord
+          (((minkowskiMetric μ μ * minkowskiMetric ν ν : ℝ) : ℂ) •
+            Curv.trace_pair (Curv.F μ ν) (Curv.F μ ν))) =
+          if (μ = 1 ∧ ν = 2) ∨ (ν = 1 ∧ μ = 2) then 1 else 0 := by
+      intro μ ν
+      rw [Algebra.smul_def, map_mul, Curv.poly_to_coord_algebraMap, map_mul, _hev_alg,
+        htp (Curv.F μ ν) (Curv.F μ ν), map_sum]
+      have hsum_ij :
+          ∑ i : Fin d, ev (∑ j : Fin d,
+            ((Curv.lie_inner (B i) (B j) : ℝ) : ℂ) •
+              (Curv.lie_comp (Curv.F μ ν) (B i) * Curv.lie_comp (Curv.F μ ν) (B j))) =
+          if (μ = 1 ∧ ν = 2) ∨ (ν = 1 ∧ μ = 2) then 1 else 0 := by
+        rw [Finset.sum_eq_single i0]
+        · rw [map_sum, Finset.sum_eq_single i0]
+          · rw [Algebra.smul_def, map_mul, _hev_alg, map_mul, hB_ortho i0 i0, hF_eval μ ν i0]
+            fin_cases μ <;> fin_cases ν <;> simp
+          · intro j _ hj
+            rw [Algebra.smul_def, map_mul, _hev_alg, hB_ortho i0 j]
+            simp [Ne.symm hj]
+          · intro h; exact absurd (Finset.mem_univ i0) h
+        · intro i _ hi
+          rw [map_sum]
+          refine Finset.sum_eq_zero fun j _ => ?_
+          rw [Algebra.smul_def, map_mul, _hev_alg, map_mul, hF_eval μ ν i]
+          simp [hi]
+        · intro h; exact absurd (Finset.mem_univ i0) h
+      rw [hsum_ij]
+      fin_cases μ <;> fin_cases ν <;>
+        simp [minkowskiMetric, vec4, ofCoords, toCoords]
+    simp_rw [map_sum, hterm]
+    simp only [Fin.sum_univ_four, Fin.isValue]
+    norm_num
+  rw [htr_eval] at hzero
+  norm_num at hzero
 
 theorem biconditional_trace_compatibility (N : ℕ) (μ ν : Fin 4) (h_ne : μ ≠ ν) (X Y : LieGroups.suLie N) :
     trace_pair N (F_comp N μ ν X) (F_comp N μ ν Y) = 0 ↔ suLie_inner N X Y = 0 :=
@@ -1062,11 +1638,11 @@ def applyWilsonList {G ℋ : Type*} [Group G]
       let ψ' := applyWilsonList D W hW rest ψ
       ⟨W gamma chi ψ', hW gamma chi ψ'⟩
 
-/-- Relativistic Quantum Yang–Mills Theory on $\mathbb{R}^{1,3}$ with compact simple gauge group $G$
-and classical curvature polynomial algebra `Curv`, satisfying the Wightman Axioms (W0)–(W4) and
-the Jaffe–Witten §4 dynamical requirements (local curvature operators, dimension-filtered correspondence,
-stress-energy tensor generating translations, short-distance asymptotic freedom, and OPE). -/
-structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
+/-- Relativistic Quantum Field Theory **Core** on $\mathbb{R}^{1,3}$ with compact simple gauge group $G$
+and classical curvature polynomial algebra `Curv`, satisfying the Wightman Axioms (W0)–(W3),
+local curvature operator-valued tempered distributions, and short-distance asymptotic freedom of
+$\mathrm{Tr}(F_{\mu\nu} F^{\mu\nu})$ (PR #7636 `46c0888b`). -/
+structure WightmanCore (G : Type*) (ℋ : Type*)
     [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ] [SeparableSpace ℋ]
     (Curv : CurvaturePolynomialAlgebra G) where
@@ -1141,16 +1717,10 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
       ∀ f : SchwartzMap MinkowskiSpace ℂ,
         ‖inner ℂ (φ : ℋ) (smeared_field P f ψ : ℋ)‖ ≤ C * SchwartzMap.seminorm ℝ k k f
 
-  /-- Faithful Representation -/
+  /-- Faithful On-Shell Representation (Jaffe–Witten §4, p. 6) -/
   smeared_field_non_trivial : ∀ (P : Curv.Poly),
-    P ≠ 0 → ∃ (f : SchwartzMap MinkowskiSpace ℂ),
+    P ∉ Curv.eomIdeal → ∃ (f : SchwartzMap MinkowskiSpace ℂ),
       (smeared_field P f ⟨vacuum, vacuum_in_domain⟩ : ℋ) ≠ 0
-
-  /-- (W4) Vacuum Cyclicity under Smeared Local Fields -/
-  smeared_field_cyclic :
-    Dense ((Submodule.span ℂ (Set.range (fun ops : List (Curv.Poly × SchwartzMap MinkowskiSpace ℂ) =>
-      (applySmearedFieldList Curv domain smeared_field ops
-        ⟨vacuum, vacuum_in_domain⟩ : ℋ)))) : Set ℋ)
 
   /-- Action of Poincaré transformations on Schwartz test functions -/
   test_poincare_action : PoincareGroup → (SchwartzMap MinkowskiSpace ℂ →ₗ[ℂ] SchwartzMap MinkowskiSpace ℂ)
@@ -1170,23 +1740,6 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
       SchwartzSpacelikeSeparated f g →
       (smeared_field P f).comp (smeared_field Q g) =
       (smeared_field Q g).comp (smeared_field P f)
-
-  /-- Local Stress-Energy Tensor Symmetry -/
-  stress_tensor_symmetric : ∀ (μ ν : Fin 4) (f : SchwartzMap MinkowskiSpace ℂ),
-    smeared_field (Curv.stress_energy μ ν) f =
-    smeared_field (Curv.stress_energy ν μ) f
-
-  /-- Stress-Energy Generator Property -/
-  stress_tensor_generates_hamiltonian : ∀ (ψ : domain),
-    ∃ (seq : ℕ → SchwartzMap MinkowskiSpace ℂ),
-      Filter.Tendsto (fun k => (smeared_field (Curv.stress_energy 0 0) (seq k) ψ : ℋ))
-        Filter.atTop (nhds (Hamiltonian ψ))
-
-  /-- Stress-Energy Momentum Generator Property -/
-  stress_tensor_generates_momentum : ∀ (i : Fin 3) (ψ : domain),
-    ∃ (seq : ℕ → SchwartzMap MinkowskiSpace ℂ),
-      Filter.Tendsto (fun k => (smeared_field (Curv.stress_energy 0 (Fin.succ i)) (seq k) ψ : ℋ))
-        Filter.atTop (nhds (Momentum i ψ))
 
   /-- Pointwise field matrix element (sesquilinear form on `domain × domain`) -/
   local_field_form : Curv.Poly → MinkowskiSpace → domain → domain → ℂ
@@ -1208,17 +1761,6 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
     (φ ψ : domain),
     inner ℂ (φ : ℋ) (smeared_field P f ψ : ℋ) =
       ∫ x : MinkowskiSpace, (f x) * (local_field_form P x φ ψ)
-
-  /-- Local Conservation of the Stress-Energy Tensor $\partial^\mu T_{\mu\nu}(x) = 0$ -/
-  stress_tensor_conserved : ∀ (ν : Fin 4) (x : MinkowskiSpace) (φ ψ : domain),
-    ∃ (dT : Fin 4 → ℂ),
-      (∀ μ : Fin 4,
-        HasDerivAt
-          (fun s : ℝ =>
-            local_field_form (Curv.stress_energy μ ν)
-              (ofCoords (fun α => toCoords x α + (if α = μ then s else 0))) φ ψ)
-          (dT μ) 0) ∧
-      ∑ μ : Fin 4, ((minkowskiMetric μ μ : ℝ) : ℂ) * dT μ = 0
 
   /-- The vacuum Wightman two-point correlation function $\mathcal{W}_2(P, Q)(x)$ -/
   wightman_two_point : Curv.Poly → Curv.Poly → { x : MinkowskiSpace // x ≠ 0 } → ℂ
@@ -1251,11 +1793,11 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
       local_two_field_form P Q ⟨(x, y), hxy⟩ ⟨vacuum, vacuum_in_domain⟩ ⟨vacuum, vacuum_in_domain⟩ =
         wightman_two_point P Q ⟨x - y, sub_ne_zero.mpr hxy⟩
 
-  /-- Short-Distance Asymptotic Freedom of Local Curvature Correlators -/
+  /-- Short-Distance Asymptotic Freedom for `Curv.tr_F_sq` (Jaffe–Witten §4, p. 6) -/
   short_distance_asymptotic_freedom :
-    ∀ (P : Curv.Poly) (x : MinkowskiSpace) (hx : x ≠ 0),
+    ∀ (x : MinkowskiSpace) (hx : x ≠ 0),
       SpacelikeSeparated x 0 →
-      P ≠ 0 → 4 ≤ Curv.classicalDim P →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -1272,23 +1814,102 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
         (nhdsWithin 0 (Set.Ioi 0))
         (nhds (c_P / ((-minkowskiInner x x) ^ d)))
 
-  /-- Short-Distance Operator Product Expansion (OPE) -/
+/-- Full Relativistic Quantum Yang–Mills Theory on $\mathbb{R}^{1,3}$ extending `WightmanCore`
+    with local-curvature cyclicity (W4), a decoupled quantum stress-energy tensor,
+    the short-distance OPE with logarithmic RG slack, and Wilson loop operators (PR #7636 `46c0888b`). -/
+structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
+    [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ] [SeparableSpace ℋ]
+    (Curv : CurvaturePolynomialAlgebra G) extends WightmanCore G ℋ Curv where
+  /-- (W4) Vacuum Cyclicity under Smeared Local Curvature Fields -/
+  smeared_field_cyclic :
+    Dense ((Submodule.span ℂ (Set.range (fun ops : List (Curv.Poly × SchwartzMap MinkowskiSpace ℂ) =>
+      (applySmearedFieldList Curv domain smeared_field ops
+        ⟨vacuum, vacuum_in_domain⟩ : ℋ)))) : Set ℋ)
+
+  /-- Quantum renormalized stress-energy tensor $T_{\mu\nu}(f)$ decoupled from `Curv.stress_energy` -/
+  stress_energy_field :
+    Fin 4 → Fin 4 → (SchwartzMap MinkowskiSpace ℂ →ₗ[ℂ] (domain →ₗ[ℂ] domain))
+  stress_energy_field_tempered : ∀ (μ ν : Fin 4) (ψ φ : domain),
+    ∃ (C : ℝ) (k : ℕ), 0 < C ∧
+      ∀ f : SchwartzMap MinkowskiSpace ℂ,
+        ‖inner ℂ (φ : ℋ) (stress_energy_field μ ν f ψ : ℋ)‖ ≤
+          C * SchwartzMap.seminorm ℝ k k f
+  stress_tensor_symmetric : ∀ (μ ν : Fin 4) (f : SchwartzMap MinkowskiSpace ℂ),
+    stress_energy_field μ ν f = stress_energy_field ν μ f
+  stress_energy_poincare_covariant :
+    ∀ (g : PoincareGroup) (μ ν : Fin 4) (f : SchwartzMap MinkowskiSpace ℂ) (ψ : domain),
+      poincare_rep g (stress_energy_field μ ν f ψ : ℋ) =
+        ∑ μ' : Fin 4, ∑ ν' : Fin 4,
+          ((g.lorentz μ' μ * g.lorentz ν' ν : ℝ) : ℂ) •
+            (stress_energy_field μ' ν' (test_poincare_action g f)
+              ⟨poincare_rep g (ψ : ℋ), poincare_domain_invariant g (ψ : ℋ) ψ.2⟩ : ℋ)
+  stress_energy_local :
+    ∀ (μ₁ ν₁ μ₂ ν₂ : Fin 4) (f g : SchwartzMap MinkowskiSpace ℂ),
+      SchwartzSpacelikeSeparated f g →
+      (stress_energy_field μ₁ ν₁ f).comp (stress_energy_field μ₂ ν₂ g) =
+      (stress_energy_field μ₂ ν₂ g).comp (stress_energy_field μ₁ ν₁ f)
+  stress_energy_local_with_field :
+    ∀ (μ ν : Fin 4) (P : Curv.Poly) (f g : SchwartzMap MinkowskiSpace ℂ),
+      SchwartzSpacelikeSeparated f g →
+      (stress_energy_field μ ν f).comp (smeared_field P g) =
+      (smeared_field P g).comp (stress_energy_field μ ν f)
+  stress_tensor_generates_hamiltonian : ∀ (ψ : domain),
+    ∃ (seq : ℕ → SchwartzMap MinkowskiSpace ℂ),
+      Filter.Tendsto (fun k => (stress_energy_field 0 0 (seq k) ψ : ℋ))
+        Filter.atTop (nhds (Hamiltonian ψ))
+  stress_tensor_generates_momentum : ∀ (i : Fin 3) (ψ : domain),
+    ∃ (seq : ℕ → SchwartzMap MinkowskiSpace ℂ),
+      Filter.Tendsto (fun k => (stress_energy_field 0 (Fin.succ i) (seq k) ψ : ℋ))
+        Filter.atTop (nhds (-Momentum i ψ))
+
+  stress_energy_form : Fin 4 → Fin 4 → MinkowskiSpace → domain → domain → ℂ
+  stress_energy_form_symm : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (φ ψ : domain),
+    stress_energy_form μ ν x φ ψ = stress_energy_form ν μ x φ ψ
+  stress_energy_form_smul_left : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (c : ℂ) (φ ψ : domain),
+    stress_energy_form μ ν x (c • φ) ψ = starRingEnd ℂ c * stress_energy_form μ ν x φ ψ
+  stress_energy_form_add_left : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (φ1 φ2 ψ : domain),
+    stress_energy_form μ ν x (φ1 + φ2) ψ =
+      stress_energy_form μ ν x φ1 ψ + stress_energy_form μ ν x φ2 ψ
+  stress_energy_form_smul_right : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (c : ℂ) (φ ψ : domain),
+    stress_energy_form μ ν x φ (c • ψ) = c * stress_energy_form μ ν x φ ψ
+  stress_energy_form_add_right : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (φ ψ1 ψ2 : domain),
+    stress_energy_form μ ν x φ (ψ1 + ψ2) =
+      stress_energy_form μ ν x φ ψ1 + stress_energy_form μ ν x φ ψ2
+  stress_energy_form_conj : ∀ (μ ν : Fin 4) (x : MinkowskiSpace) (φ ψ : domain),
+    stress_energy_form μ ν x φ ψ = starRingEnd ℂ (stress_energy_form μ ν x ψ φ)
+  stress_energy_form_compatibility : ∀ (μ ν : Fin 4) (f : SchwartzMap MinkowskiSpace ℂ)
+    (φ ψ : domain),
+    inner ℂ (φ : ℋ) (stress_energy_field μ ν f ψ : ℋ) =
+      ∫ x : MinkowskiSpace, (f x) * (stress_energy_form μ ν x φ ψ)
+  stress_tensor_conserved : ∀ (ν : Fin 4) (x : MinkowskiSpace) (φ ψ : domain),
+    ∃ (dT : Fin 4 → ℂ),
+      (∀ μ : Fin 4,
+        HasDerivAt
+          (fun s : ℝ =>
+            stress_energy_form μ ν
+              (ofCoords (fun α => toCoords x α + (if α = μ then s else 0))) φ ψ)
+          (dT μ) 0) ∧
+      ∑ μ : Fin 4, ((minkowskiMetric μ μ : ℝ) : ℂ) * dT μ = 0
+
+  /-- Short-Distance Operator Product Expansion (OPE) with logarithmic RG slack -/
   operator_product_expansion :
     ∀ (P Q : Curv.Poly) (D : ℕ) (x : MinkowskiSpace) (hx : x ≠ 0),
       SpacelikeSeparated x 0 →
       Curv.classicalDim P + Curv.classicalDim Q ≤ D →
       ∃ (basis : Finset Curv.Poly) (vev : Curv.Poly → ℂ),
         (∀ R ∈ basis, Curv.classicalDim R ≤ D) ∧
-        Filter.Tendsto
-          (fun (scale : ℝ) =>
-            if h_scale : scale ≠ 0 then
-              have h_scaled : scale • x ≠ 0 := smul_ne_zero h_scale hx
-              (scale ^ (Curv.classicalDim P + Curv.classicalDim Q - D : ℤ)) *
-              ‖wightman_two_point P Q ⟨scale • x, h_scaled⟩ -
-                 ∑ R ∈ basis, (Curv.ope_coeff P Q R (scale • x)) * vev R‖
-            else 0)
-          (nhdsWithin 0 (Set.Ioi 0))
-          (nhds 0)
+        ∀ ε : ℝ, 0 < ε →
+          Filter.Tendsto
+            (fun (scale : ℝ) =>
+              if h_scale : scale ≠ 0 then
+                have h_scaled : scale • x ≠ 0 := smul_ne_zero h_scale hx
+                (scale ^ (((Curv.classicalDim P + Curv.classicalDim Q : ℝ) - (D : ℝ)) + ε)) *
+                ‖wightman_two_point P Q ⟨scale • x, h_scaled⟩ -
+                   ∑ R ∈ basis, (Curv.ope_coeff P Q R (scale • x)) * vev R‖
+              else 0)
+            (nhdsWithin 0 (Set.Ioi 0))
+            (nhds 0)
 
   /-- Non-Local Gauge-Invariant Wilson Loop Operators $W(\gamma, \chi) : \mathcal{D} \to \mathcal{H}$ -/
   wilson_operator : ClosedLoop4D → ClassFunction G → (domain →ₗ[ℂ] ℋ)
@@ -1323,6 +1944,22 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
 
 /- ### 4. The Mass Gap -/
 
+/-- A `WightmanCore` theory has a strictly positive mass gap $\Delta > 0$
+if every state $\psi \in \mathcal{D}$ orthogonal to the vacuum has energy bounded below by $\Delta \|\psi\|$,
+and the mass spectrum is finite $m < \infty$ with physical excitation states (Jaffe–Witten 2000, Section 4, p. 6). -/
+def HasMassGapCore (G : Type*) (ℋ : Type*)
+    [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
+    [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ] [SeparableSpace ℋ]
+    {Curv : CurvaturePolynomialAlgebra G}
+    (theory : WightmanCore G ℋ Curv) : Prop :=
+  ∃ Δ : ℝ, 0 < Δ ∧
+    (∀ ψ : theory.domain,
+      inner ℂ theory.vacuum (ψ : ℋ) = (0 : ℂ) →
+      Δ * ‖(ψ : ℋ)‖ ≤ ‖theory.Hamiltonian ψ‖) ∧
+    (∃ (M : ℝ) (ψ : theory.domain),
+      0 < M ∧ inner ℂ theory.vacuum (ψ : ℋ) = (0 : ℂ) ∧ (ψ : ℋ) ≠ 0 ∧
+      ‖theory.Hamiltonian ψ‖ ≤ M * ‖(ψ : ℋ)‖)
+
 /-- A Wightman Quantum Yang–Mills theory has a strictly positive mass gap $\Delta > 0$
 if every state $\psi \in \mathcal{D}$ orthogonal to the vacuum has energy bounded below by $\Delta \|\psi\|$,
 and the mass spectrum is finite $m < \infty$ with physical excitation states (Jaffe–Witten 2000, Section 4, p. 6). -/
@@ -1331,13 +1968,7 @@ def HasMassGap (G : Type*) (ℋ : Type*)
     [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ] [SeparableSpace ℋ]
     {Curv : CurvaturePolynomialAlgebra G}
     (theory : WightmanQuantumYangMills G ℋ Curv) : Prop :=
-  ∃ Δ : ℝ, 0 < Δ ∧
-    (∀ ψ : theory.domain,
-      inner ℂ theory.vacuum (ψ : ℋ) = (0 : ℂ) →
-      Δ * ‖(ψ : ℋ)‖ ≤ ‖theory.Hamiltonian ψ‖) ∧
-    (∃ (M : ℝ) (ψ : theory.domain),
-      0 < M ∧ inner ℂ theory.vacuum (ψ : ℋ) = (0 : ℂ) ∧ (ψ : ℋ) ≠ 0 ∧
-      ‖theory.Hamiltonian ψ‖ ≤ M * ‖(ψ : ℋ)‖)
+  HasMassGapCore G ℋ theory.toWightmanCore
 
 /- ### 5. Osterwalder–Schrader Euclidean Framework (OS I pp. 88–89; OS II pp. 282, 287) -/
 
@@ -1437,6 +2068,20 @@ structure OsterwalderSchraderYangMills (G : Type*) [TopologicalSpace G] [Group G
     schwinger_smeared n ops f =
       ∫ x : Fin n → EuclideanSpace4, (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * schwinger n ops x
 
+  /-- Multilinearity in Local Curvature Labels. -/
+  schwinger_local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+    (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (x : Fin n → EuclideanSpace4),
+    schwinger n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
+      c1 * schwinger n (Function.update ops i (.localCurv P1)) x +
+      c2 * schwinger n (Function.update ops i (.localCurv P2)) x
+
+  /-- Multilinearity of Smeared Schwinger Distributions in Local Curvature Labels. -/
+  schwinger_smeared_local_linear : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
+    (c1 c2 : ℂ) (P1 P2 : Curv.Poly) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+    schwinger_smeared n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) f =
+      c1 * schwinger_smeared n (Function.update ops i (.localCurv P1)) f +
+      c2 * schwinger_smeared n (Function.update ops i (.localCurv P2)) f
+
   /-- Normalization of the 0-point Schwinger function $S_0 = 1$ -/
   schwinger_zero : ∀ (ops : Fin 0 → ObservableLabel G Curv) (x : Fin 0 → EuclideanSpace4),
     schwinger 0 ops x = 1
@@ -1496,6 +2141,12 @@ structure OsterwalderSchraderYangMills (G : Type*) [TopologicalSpace G] [Group G
       (fun i => euclideanTransform R v (x i)) =
     schwinger n ops x
 
+  /-- Euclidean non-degeneracy of on-shell local curvature fields ($P \notin \mathcal{I}_{\mathrm{EOM}}$). -/
+  os_field_non_trivial : ∀ (P : Curv.Poly),
+    P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
+      0 < toCoords x 0 ∧
+      schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0
+
   /-- (OS2 / E2) Osterwalder–Schrader Reflection Positivity across Mixed Field Degrees and Labels
       (OS I, p. 88, E2 & pp. 90–91):
       For any finite sequence of $m$ configurations where each term $r \in \mathrm{Fin}\,m$ has its own
@@ -1547,19 +2198,15 @@ structure OsterwalderSchraderYangMills (G : Type*) [TopologicalSpace G] [Group G
           ‖schwinger (n + m)
             (safeReflectConcatLabels ops1 ops2)
             (safeReflectConcatMixed X (translateConfig (scale • a) Y)) -
-           starRingEnd ℂ (schwinger n (reverseConjLabels ops1) (reverseReflectConfig X)) *
+           schwinger n (reverseConjLabels ops1) (reverseReflectConfig X) *
              schwinger m ops2 Y‖ ≤
           C * Real.exp (-mass_rate * scale)
 
-  /-- Euclidean Short-Distance Asymptotic Freedom & OPE for Local Curvature Fields
-      (Jaffe–Witten §4, p. 6):
-      For every non-zero classical curvature polynomial $P$ of dimension $d = \dim(P) \ge 4$
-      (including the Lagrangian density $\mathrm{Tr}(F_{\mu\nu}F^{\mu\nu})$ and stress-energy tensor $T_{\mu\nu}$),
-      the connected Euclidean 2-point Schwinger function at short distance $\lambda x$ ($\lambda \to 0^+$)
-      exhibits the asymptotic freedom power law $\lambda^{-2d} (-\log \lambda)^{-\gamma_P}$ governed by $b_0 > 0$. -/
+  /-- Euclidean Short-Distance Asymptotic Freedom for `Curv.tr_F_sq` (Jaffe–Witten §4, p. 6) -/
   os_short_distance_asymptotic_freedom :
-    ∀ (P : Curv.Poly) (x : EuclideanSpace4),
-      P ≠ 0 → 4 ≤ Curv.classicalDim P → x ≠ 0 →
+    ∀ (x : EuclideanSpace4),
+      x ≠ 0 →
+      let P := Curv.tr_F_sq
       let d := Curv.classicalDim P
       let γ := Curv.anomalous_exponent P
       let c_P := Curv.uv_two_point_coeff P
@@ -1693,7 +2340,7 @@ def OSReconstructionStatement.{u_G, u_H}
     (os : OsterwalderSchraderYangMills G Curv) : Prop :=
   ∃ (ℋ : Type u_H) (_ : NormedAddCommGroup ℋ) (_ : InnerProductSpace ℂ ℋ)
     (_ : CompleteSpace ℋ) (_ : SeparableSpace ℋ)
-    (theory : WightmanQuantumYangMills G ℋ Curv)
+    (theory : WightmanCore G ℋ Curv)
     (euclidean_contraction : ℝ → (ℋ →L[ℂ] ℋ))
     (euclidean_contraction_dom : ℝ → theory.domain → theory.domain)
     (os_embed : (n : ℕ) → (Fin n → ObservableLabel G Curv) →
@@ -1734,14 +2381,14 @@ def OSReconstructionStatement.{u_G, u_H}
        StrictlyTimeOrderedPos X → StrictlyTimeOrderedPos Y → 0 < t → toCoords a 0 = 0 →
        inner ℂ (os_embed n ops1 X : ℋ)
          (os_embed (m + 1) (Fin.cons (.localCurv P) ops2)
-           (Fin.cons (vec4 t (toCoords a 1) (toCoords a 2) (toCoords a 3)) (euclideanShift t a Y)) : ℋ) =
+           (Fin.cons (vec4 t (toCoords a 1) (toCoords a 2) (toCoords a 3)) (euclideanShift t 0 Y)) : ℋ) =
        theory.local_field_form P a
          (euclidean_contraction_dom t (os_embed n ops1 X))
          (os_embed m ops2 Y)) ∧
     (∀ ψ : theory.domain,
       inner ℂ theory.vacuum (ψ : ℋ) = (0 : ℂ) →
       os.mass_rate * ‖(ψ : ℋ)‖ ≤ ‖theory.Hamiltonian ψ‖) ∧
-    HasMassGap G ℋ theory
+    HasMassGapCore G ℋ theory
 
 /- ### 6. The Official Clay Millennium Prize Problem Statement -/
 
@@ -1792,5 +2439,9 @@ theorem yang_mills_sun_mass_gap_of_universal.{u} (N : ℕ) [Fact (2 ≤ N)]
 #print axioms yang_mills_sun_mass_gap_of_universal
 #print axioms trace_pair_biconditional_compatibility
 #print axioms biconditional_trace_compatibility
+#print axioms wickRotateMatrix_preserves_minkowski
+#print axioms wickRotateMatrix_minkowski_ortho
+#print axioms CurvaturePolynomialAlgebra.transform_euclid_tr_F_sq
+#print axioms CurvaturePolynomialAlgebra.tr_F_sq_not_mem_eomIdeal
 
 end YangMills

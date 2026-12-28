@@ -524,8 +524,10 @@ noncomputable def su2GaugeCharacter : NormalizedGaugeCharacter YangMills.SU2 whe
     let F : YangMills.SU2 → ℝ := fun X => su2Chi (g * X * h * X⁻¹)
     have hF_cont : Continuous F := by
       unfold F
-      exact su2Chi_continuous.comp
-        (((continuous_const.mul continuous_id).mul continuous_const).mul continuous_inv)
+      have h1 : Continuous (fun X : YangMills.SU2 => g * X) := continuous_const_mul g
+      have h2 : Continuous (fun X : YangMills.SU2 => g * X * h) := (continuous_mul_const h).comp h1
+      have h3 : Continuous (fun X : YangMills.SU2 => g * X * h * X⁻¹) := h2.mul continuous_inv
+      exact su2Chi_continuous.comp h3
     have hF_int : Integrable F μ := integrable_of_continuous_compact hF_cont
     have hF1 : Integrable (fun X => F (su2Y1 * X)) μ :=
       integrable_of_continuous_compact (hF_cont.comp (continuous_const_mul su2Y1))
@@ -1034,7 +1036,7 @@ theorem fixedBoundaryBlockPartition_pos
     calc (Real.exp (-2 * β)) ^ n_faces
         = ∏ _f : Fin n_faces, Real.exp (-2 * β) := by simp
       _ ≤ ∏ f : Fin n_faces, wilsonWeight C β (hol U_int U_bdry f) :=
-          Finset.prod_le_prod (fun _ _ => (Real.exp_pos _).le)
+          Finset.prod_le_prod₀ (fun _ _ => (Real.exp_pos _).le)
             (fun f _ => (wilsonWeight_bounds C hβ (hol U_int U_bdry f)).1)
   have h_const_int :
       ∫ _ : Fin n_int → G, Real.exp (-2 * β * (n_faces : ℝ)) ∂μ_int =
@@ -2309,8 +2311,10 @@ noncomputable def electricWilsonTransferOp (C : NormalizedGaugeCharacter G) (L :
 
 theorem electricWilsonTransferOp_norm_le (C : NormalizedGaugeCharacter G) (L : ℕ) (β : ℝ)
     (ψ : SpatialL2 L G) :
-    ‖electricWilsonTransferOp C L β ψ‖ ≤ ‖ψ‖ :=
-  (gaugeProj_norm_le L _).trans (listTransferOp_norm_le C L β (allEdges L) ψ)
+    ‖electricWilsonTransferOp C L β ψ‖ ≤ ‖ψ‖ := by
+  rw [electricWilsonTransferOp, ContinuousLinearMap.comp_apply, prodTransferOp]
+  exact (gaugeProj_norm_le L (listTransferOp C L β (allEdges L) ψ)).trans
+    (listTransferOp_norm_le C L β (allEdges L) ψ)
 
 @[simp]
 theorem electricWilsonTransferOp_vacuum (C : NormalizedGaugeCharacter G) (L : ℕ) (β : ℝ) :
@@ -2465,6 +2469,7 @@ theorem mulRealCLM_selfAdjoint (L : ℕ) (m : C(SpatialConfig L G, ℝ))
   simp only [RCLike.inner_apply, map_mul, Complex.conj_ofReal]
   ring
 
+set_option maxHeartbeats 600000 in
 theorem gaugeUnitary_mulRealCLM_comm (L : ℕ) (m : C(SpatialConfig L G, ℝ))
     (Ω : GaugeConfig L G)
     (hm_gauge : ∀ U : SpatialConfig L G, m (gaugeAct L Ω U) = m U) :
@@ -2865,11 +2870,15 @@ theorem listTransferOp_efron_stein (C : NormalizedGaugeCharacter G) (L : ℕ)
     ∀ {l : List (SpatialEdge L)}, l.Nodup →
       ∀ ψ : SpatialL2 L G,
         ‖listTransferOp C L β l (ψ - listExpect L l ψ)‖ ≤
-          (1 - Real.exp (-2 * β)) * ‖ψ - listExpect L l ψ‖
-  | [], _, ψ => by
+          (1 - Real.exp (-2 * β)) * ‖ψ - listExpect L l ψ‖ := by
+  intro l
+  induction l with
+  | nil =>
+      intro _ ψ
       have h_zero : ψ - listExpect L [] ψ = 0 := sub_self ψ
       simp [h_zero]
-  | a :: l, hl, ψ => by
+  | cons a l ih =>
+      intro hl ψ
       rcases List.nodup_cons.mp hl with ⟨_, hl_nodup⟩
       let r : ℝ := 1 - Real.exp (-2 * β)
       have hr_nonneg : 0 ≤ r := by
@@ -2884,18 +2893,30 @@ theorem listTransferOp_efron_stein (C : NormalizedGaugeCharacter G) (L : ℕ)
       let v : SpatialL2 L G := P_l ψ - P_a (P_l ψ)
       have huv_eq : ψ - listExpect L (a :: l) ψ = u + v := by
         simp [listExpect, P_l, P_a, u, v, sub_add_sub_cancel]
-      have hPl_idem : ∀ φ, P_l (P_l φ) = P_l φ :=
-        fun φ => DFunLike.congr_fun (listExpect_idempotent L l) φ
-      have hPa_idem : ∀ φ, P_a (P_a φ) = P_a φ :=
-        fun φ => DFunLike.congr_fun (edgeExpect_idempotent L a) φ
-      have hPl_Pa : ∀ φ, P_l (P_a φ) = P_a (P_l φ) :=
-        fun φ => (DFunLike.congr_fun (edgeExpect_listExpect_comm L a l) φ).symm
-      have hPl_Ta : ∀ φ, P_l (T_a φ) = T_a (P_l φ) :=
-        fun φ => (DFunLike.congr_fun (edgeTransferOp_listExpect_comm C L β a l) φ).symm
-      have hPl_Tl : ∀ φ, P_l (T_l φ) = P_l φ :=
-        fun φ => DFunLike.congr_fun (listExpect_comp_listTransferOp C L β l) φ
-      have hTl_Pl : ∀ φ, T_l (P_l φ) = P_l φ :=
-        fun φ => DFunLike.congr_fun (listTransferOp_comp_listExpect C L β l) φ
+      have hPl_idem : ∀ φ, P_l (P_l φ) = P_l φ := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (listExpect_idempotent L l)
+      have hPa_idem : ∀ φ, P_a (P_a φ) = P_a φ := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (edgeExpect_idempotent L a)
+      have hPl_Pa : ∀ φ, P_l (P_a φ) = P_a (P_l φ) := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          (congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (edgeExpect_listExpect_comm L a l)).symm
+      have hPl_Ta : ∀ φ, P_l (T_a φ) = T_a (P_l φ) := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          (congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (edgeTransferOp_listExpect_comm C L β a l)).symm
+      have hPl_Tl : ∀ φ, P_l (T_l φ) = P_l φ := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (listExpect_comp_listTransferOp C L β l)
+      have hTl_Pl : ∀ φ, T_l (P_l φ) = P_l φ := by
+        intro φ
+        simpa only [ContinuousLinearMap.comp_apply] using
+          congrArg (fun T : SpatialL2 L G →L[ℂ] SpatialL2 L G => T φ) (listTransferOp_comp_listExpect C L β l)
       have hPl_u : P_l u = 0 := by
         simp [u, map_sub, hPl_idem]
       have hPl_v : P_l v = v := by
@@ -2913,7 +2934,7 @@ theorem listTransferOp_efron_stein (C : NormalizedGaugeCharacter G) (L : ℕ)
             hPl_Ta_Tl_u, inner_zero_left]
       have h_norm_u : ‖T_a (T_l u)‖ ≤ r * ‖u‖ :=
         (edgeTransferOp_norm_le C L β a (T_l u)).trans
-          (listTransferOp_efron_stein C L hβ hl_nodup ψ)
+          (ih hl_nodup ψ)
       have hPa_v : P_a v = 0 := by
         simp [v, map_sub, hPa_idem]
       have h_norm_v : ‖T_a (T_l v)‖ ≤ r * ‖v‖ := by
@@ -2936,8 +2957,7 @@ theorem listTransferOp_efron_stein (C : NormalizedGaugeCharacter G) (L : ℕ)
           _ = r ^ 2 * (‖u‖ ^ 2 + ‖v‖ ^ 2) := by ring
           _ = r ^ 2 * ‖u + v‖ ^ 2 := by rw [← h_pyth_in]
           _ = (r * ‖u + v‖) ^ 2 := by ring
-      change ‖T_a (T_l (ψ - listExpect L (a :: l) ψ))‖ ≤ r * ‖ψ - listExpect L (a :: l) ψ‖
-      rw [huv_eq]
+      rw [listTransferOp, ContinuousLinearMap.comp_apply, huv_eq]
       have hA : 0 ≤ ‖T_a (T_l (u + v))‖ := norm_nonneg _
       have hB : 0 ≤ r * ‖u + v‖ := mul_nonneg hr_nonneg (norm_nonneg _)
       nlinarith

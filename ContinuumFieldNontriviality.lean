@@ -358,17 +358,16 @@ theorem tendsto_uv_power_log_atTop (d : ℕ) (hd : 1 ≤ d) (γ : ℝ) :
   exact mul_pos (pow_pos hs_pos (2 * d)) (Real.rpow_pos_of_pos hlog_pos γ)
 
 /-- **Strictly Positive Pointwise Lower Bound on `S₂^{conn}` from UV Asymptotic Freedom**:
-    For any `P ≠ 0` with `d = classicalDim P ≥ 4` and `c_P = uv_two_point_coeff P > 0`,
+    For the Yang–Mills action density `P = Curv.tr_F_sq` (`d = 4`, `c_P = uv_two_point_coeff P > 0`),
     there exists `lam0 ∈ (0, 1/2)` such that for all `0 < scale < lam0`,
       `(connectedS2 os opP_conj opP (scale • (-unitTimeVec)) 0).re ≥ c_P / (2 * scale^{2d} (-log scale)^γ) > 0`. -/
 theorem connectedS2_uv_pos_of_asymptotic_freedom
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
-    (os : OsterwalderSchraderYangMills G Curv)
-    (P : Curv.Poly) (hP : P ≠ 0) (hd : 4 ≤ Curv.classicalDim P)
-    (hcP : 0 < Curv.uv_two_point_coeff P) :
+    (os : OsterwalderSchraderYangMills G Curv) :
     ∃ lam0 : ℝ, 0 < lam0 ∧ lam0 < 1 / 2 ∧
       ∀ scale : ℝ, 0 < scale → scale < lam0 →
+        let P := Curv.tr_F_sq
         let d := Curv.classicalDim P
         let γ := Curv.anomalous_exponent P
         let c_P := Curv.uv_two_point_coeff P
@@ -377,10 +376,12 @@ theorem connectedS2_uv_pos_of_asymptotic_freedom
         c_P / (2 * (scale ^ (2 * d) * (-Real.log scale) ^ γ)) ≤
           (connectedS2 os opP_conj opP (scale • (-unitTimeVec)) 0).re ∧
         0 < (connectedS2 os opP_conj opP (scale • (-unitTimeVec)) 0).re := by
+  let P := Curv.tr_F_sq
+  have hcP : 0 < Curv.uv_two_point_coeff P := Curv.uv_two_point_coeff_pos P Curv.tr_F_sq_nonzero
   let x := -unitTimeVec
   have hx_ne : x ≠ 0 := neg_ne_zero.mpr unitTimeVec_ne_zero
   have hx_norm : ‖x‖ = 1 := by simp [x, norm_neg, norm_unitTimeVec]
-  have h_lim := os.os_short_distance_asymptotic_freedom P x hP hd hx_ne
+  have h_lim := os.os_short_distance_asymptotic_freedom x hx_ne
   simp only [hx_norm, one_pow, div_one] at h_lim
   have h_ev := h_lim.eventually
     (Ioi_mem_nhds (by linarith : Curv.uv_two_point_coeff P / 2 < Curv.uv_two_point_coeff P))
@@ -433,18 +434,21 @@ theorem connectedS2_uv_pos_of_asymptotic_freedom
 theorem connectedS2_uv_diverges_to_top
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
-    (os : OsterwalderSchraderYangMills G Curv)
-    (P : Curv.Poly) (hP : P ≠ 0) (hd : 4 ≤ Curv.classicalDim P)
-    (hcP : 0 < Curv.uv_two_point_coeff P)
-    (hP1 : Curv.transform 1 P = P) (hP1c : Curv.transform 1 (Curv.conj P) = Curv.conj P) :
+    (os : OsterwalderSchraderYangMills G Curv) :
     ∃ lam0 : ℝ, 0 < lam0 ∧ lam0 < 1 / 2 ∧
       ∀ M : ℝ, ∃ K : ℕ, ∀ k : ℕ, K ≤ k →
+        let P := Curv.tr_F_sq
         let t_k := lam0 / ((k : ℝ) + 2)
         let x_k := (t_k / 2) • unitTimeVec
         M ≤ (connectedS2 os (.localCurv (Curv.conj P)) (.localCurv P)
           (timeReflect x_k) x_k).re := by
+  let P := Curv.tr_F_sq
+  have hd : 4 ≤ Curv.classicalDim P := le_of_eq Curv.tr_F_sq_dim.symm
+  have hcP : 0 < Curv.uv_two_point_coeff P := Curv.uv_two_point_coeff_pos P Curv.tr_F_sq_nonzero
+  have hP1 : Curv.transform 1 P = P := by rw [Curv.transform_id]; rfl
+  have hP1c : Curv.transform 1 (Curv.conj P) = Curv.conj P := by rw [Curv.transform_id]; rfl
   obtain ⟨lam0, hlam_pos, hlam_half, h_lb⟩ :=
-    connectedS2_uv_pos_of_asymptotic_freedom os P hP hd hcP
+    connectedS2_uv_pos_of_asymptotic_freedom os
   refine ⟨lam0, hlam_pos, hlam_half, fun M => ?_⟩
   have h_top : Tendsto (fun s : ℝ => (s ^ (2 * Curv.classicalDim P) *
       (-Real.log s) ^ Curv.anomalous_exponent P)⁻¹)
@@ -721,19 +725,19 @@ theorem off_diag_connectedS2_bounded_of_os0
 
 /-- **Unconditional Infinite-Dimensionality of the Reconstructed Physical Hilbert Space**:
     For any `H : ReconstructedGNSHilbertSpace G Curv` reconstructing `os` (via `H.embed_gram os`),
-    and any `SO(4)`-scalar curvature polynomial `P ≠ 0` of dimension `d ≥ 4` with `uv_two_point_coeff P > 0`:
+    using the Yang–Mills action density `Curv.tr_F_sq` (`d = 4`, `uv_two_point_coeff > 0`):
       `¬ FiniteDimensional ℂ H.HilbertSpace` (i.e. `dim(ℋ_{phys}) = ∞`). -/
 theorem phys_hilbert_infinite_dimensional
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
     (os : OsterwalderSchraderYangMills G Curv)
-    (H : ReconstructedGNSHilbertSpace G Curv)
-    (P : Curv.Poly) (hP : P ≠ 0) (hd : 4 ≤ Curv.classicalDim P)
-    (hcP : 0 < Curv.uv_two_point_coeff P)
-    (hP1 : Curv.transform 1 P = P) (hP1c : Curv.transform 1 (Curv.conj P) = Curv.conj P) :
+    (H : ReconstructedGNSHilbertSpace G Curv) :
     ¬ FiniteDimensional ℂ H.HilbertSpace := by
+  let P := Curv.tr_F_sq
+  have hP1 : Curv.transform 1 P = P := by rw [Curv.transform_id]; rfl
+  have hP1c : Curv.transform 1 (Curv.conj P) = Curv.conj P := by rw [Curv.transform_id]; rfl
   obtain ⟨lam0, hlam_pos, hlam_half, h_div⟩ :=
-    connectedS2_uv_diverges_to_top os P hP hd hcP hP1 hP1c
+    connectedS2_uv_diverges_to_top os
   let t : ℕ → ℝ := fun k => lam0 / ((k : ℝ) + 2)
   let x : ℕ → EuclideanSpace4 := fun k => (t k / 2) • unitTimeVec
   have hx_pos : ∀ k : ℕ, 0 < toCoords (x k) 0 := by
@@ -1266,11 +1270,12 @@ theorem glueballOp_uv_coeff_pos
 theorem glueballOp_ope_self_scaling
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     (Curv : CurvaturePolynomialAlgebra G)
-    (z : EuclideanSpace4) (lam : ℝ) (hlam : 0 < lam) :
-    Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq (lam • z) =
-      (lam : ℂ) ^ (-(4 : ℤ)) *
-        Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq z := by
-  have h := Curv.ope_coeff_scaling Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq lam z hlam
+    (z : EuclideanSpace4) (hz : z ≠ 0) (ε : ℝ) (hε : 0 < ε) :
+    ∃ (C δ : ℝ), 0 ≤ C ∧ 0 < δ ∧
+      ∀ scale : ℝ, 0 < scale → scale ≤ δ →
+        ‖Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq (scale • z)‖ ≤
+          C * scale ^ (-(4 : ℝ) - ε) := by
+  have h := Curv.ope_coeff_scaling Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq z hz ε hε
   rw [Curv.tr_F_sq_dim] at h
   norm_num at h ⊢
   exact h
@@ -1278,12 +1283,12 @@ theorem glueballOp_ope_self_scaling
 theorem glueballOp_ope_self_scaling_diff
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     (Curv : CurvaturePolynomialAlgebra G)
-    (x y : EuclideanSpace4) (lam : ℝ) (hlam : 0 < lam) :
-    Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq (lam • x - lam • y) =
-      (lam : ℂ) ^ (-(4 : ℤ)) *
-        Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq (x - y) := by
-  rw [← smul_sub]
-  exact glueballOp_ope_self_scaling Curv (x - y) lam hlam
+    (x y : EuclideanSpace4) (hxy : x ≠ y) (ε : ℝ) (hε : 0 < ε) :
+    ∃ (C δ : ℝ), 0 ≤ C ∧ 0 < δ ∧
+      ∀ scale : ℝ, 0 < scale → scale ≤ δ →
+        ‖Curv.ope_coeff Curv.tr_F_sq Curv.tr_F_sq Curv.tr_F_sq (scale • x - scale • y)‖ ≤
+          C * scale ^ (-(4 : ℝ) - ε) := by
+  simpa only [← smul_sub] using glueballOp_ope_self_scaling Curv (x - y) (sub_ne_zero.mpr hxy) ε hε
 
 /-- **Reduced Short-Distance OPE Constructor (`directChannelOPEWitness_of_tr_F_sq_remainder`)**:
     Given only `c_P > 0`, `K_rem ≥ 0`, `deltaRem < 4`, and the single short-distance remainder
