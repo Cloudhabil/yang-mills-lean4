@@ -129,6 +129,10 @@ lean_lib «Track3SemigroupGap» where
   roots := #[`Track3SemigroupGap]
 
 @[default_target]
+lean_lib «Track3SpatialSeparable» where
+  roots := #[`Track3SpatialSeparable]
+
+@[default_target]
 lean_lib «CurvatureJetAlgebraConstructive» where
   roots := #[`CurvatureJetAlgebraConstructive]
 

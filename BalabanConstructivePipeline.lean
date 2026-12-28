@@ -1048,6 +1048,9 @@ theorem os2_grounded_discharges_c3_of_hierarchy
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -1065,7 +1068,7 @@ theorem os2_grounded_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   YangMills.OS2.os2_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
+    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-- Grounding of the Appendix Theorem in BalabanOS2: (E0'') implies (E0'). -/
 theorem os2_grounded_appendix_pointwise_implies_smeared
@@ -1240,6 +1243,9 @@ structure BalabanConstructiveHierarchy
     P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
       0 < toCoords x 0 ∧
       hierarchy.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0
+  schwinger_continuousOn : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+    ContinuousOn (hierarchy.schwinger n ops)
+      { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j }
   asymptotic_freedom : ∀ (x : EuclideanSpace4),
     x ≠ 0 →
     let P := Curv.tr_F_sq
@@ -2254,7 +2260,7 @@ theorem balaban_constructive_pipeline_discharges_c3
   have h_m_pos : 0 < B.mass_rate := lt_of_lt_of_le hm h_dom
   let os := constructive_os_of_balaban_hierarchy
     B.hierarchy B.os1_invariance B.os2_positivity B.os3_symmetry
-    B.mass_rate h_m_pos B.os4_clustering B.field_non_trivial B.asymptotic_freedom
+    B.mass_rate h_m_pos B.os4_clustering B.field_non_trivial B.schwinger_continuousOn B.asymptotic_freedom
   exact ⟨os, h_dom⟩
 
 /-- **Master Synthesis Theorem: Bałaban Pipeline Continuum Mass Gap**:

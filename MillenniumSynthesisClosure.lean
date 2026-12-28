@@ -475,6 +475,10 @@ noncomputable def su2_constructive_witness_of_3pillars
         ∃ x : EuclideanSpace4, 0 < toCoords x 0 ∧
           S_lim 2 ![.localCurv (YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.conj P),
             .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel SU2
+        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra),
+      ContinuousOn (S_lim n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_uv : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.tr_F_sq
@@ -532,7 +536,7 @@ noncomputable def su2_constructive_witness_of_3pillars
       convert hb k using 4
       funext i
       cases ops i <;> rfl) h_os2 h_os3
-    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_uv
+    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_cont h_uv
   { os := os
     recon := recon_of os
     ope_wit := YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_rg_ope_expansion
@@ -1163,6 +1167,10 @@ noncomputable def su3_constructive_witness_of_3pillars
         ∃ x : EuclideanSpace4, 0 < toCoords x 0 ∧
           S_lim 2 ![.localCurv (YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.conj P),
             .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
+        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra),
+      ContinuousOn (S_lim n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_uv : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.tr_F_sq
@@ -1220,7 +1228,7 @@ noncomputable def su3_constructive_witness_of_3pillars
       convert hb k using 4
       funext i
       cases ops i <;> rfl) h_os2 h_os3
-    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_uv
+    m_phys hm_phys h_os4 h_local_linear h_smeared_local_linear h_non_trivial h_cont h_uv
   { os := os
     recon := recon_of os
     ope_wit := YangMills.ContinuumFieldNontriviality.directChannelOPEWitness_of_rg_ope_expansion

@@ -2202,6 +2202,12 @@ structure OsterwalderSchraderYangMills (G : Type*) [TopologicalSpace G] [Group G
              schwinger m ops2 Y‖ ≤
           C * Real.exp (-mass_rate * scale)
 
+  /-- Continuity of pointwise $n$-point Schwinger functions on non-coincident Euclidean configurations
+      (OS I/II: real-analyticity of Schwinger functions away from coincident points). -/
+  schwinger_continuousOn : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+    ContinuousOn (schwinger n ops)
+      { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j }
+
   /-- Euclidean Short-Distance Asymptotic Freedom for `Curv.tr_F_sq` (Jaffe–Witten §4, p. 6) -/
   os_short_distance_asymptotic_freedom :
     ∀ (x : EuclideanSpace4),

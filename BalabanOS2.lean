@@ -1525,6 +1525,9 @@ theorem os2_discharges_hypothesis_c3
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -1543,7 +1546,7 @@ theorem os2_discharges_hypothesis_c3
     ∃ (os : OsterwalderSchraderYangMills G Curv), m_gap ≤ os.mass_rate :=
   constructive_c3_discharge_from_balaban_hierarchy
     Curv lat lambda_ym h_rg m_gap hm h_c2
-    H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
+    H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-- Theorem (Constructive Discharge of Hypothesis C3 across all Scales):
     Discharges `HypothesisC3_ContinuumLimitPreservesGap` using the multiscale hierarchy. -/
@@ -1598,6 +1601,9 @@ theorem os2_discharges_c3_of_hierarchy
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -1615,7 +1621,7 @@ theorem os2_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   constructive_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
+    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-! ============================================================================
     SECTION 10: ANTI-DUMMY CERTIFICATION & KERNEL AXIOM AUDIT

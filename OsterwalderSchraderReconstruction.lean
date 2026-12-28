@@ -528,6 +528,9 @@ def constructive_os_of_balaban_hierarchy
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -559,6 +562,7 @@ def constructive_os_of_balaban_hierarchy
   mass_rate := m_rate
   mass_rate_pos := h_m_rate
   os4_exponential_clustering := h_os4
+  schwinger_continuousOn := h_cont
   os_short_distance_asymptotic_freedom := h_af
 
 /-- **Constructive C3 Continuum Limit Discharge from Bałaban Cluster Expansion**:
@@ -619,6 +623,9 @@ theorem constructive_c3_discharge_from_balaban_hierarchy
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -636,7 +643,7 @@ theorem constructive_c3_discharge_from_balaban_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     ∃ (os : OsterwalderSchraderYangMills G Curv), m_gap ≤ os.mass_rate := by
   have h_m_pos : 0 < m_rate := lt_of_lt_of_le h_m h_rate_gap
-  let os := constructive_os_of_balaban_hierarchy H h_os1 h_os2 h_os3 m_rate h_m_pos h_os4 h_non_trivial h_af
+  let os := constructive_os_of_balaban_hierarchy H h_os1 h_os2 h_os3 m_rate h_m_pos h_os4 h_non_trivial h_cont h_af
   have _h_rg_scale := h_rg.1
   have _h_beta_pos := h_rg.2.1
   have _h_lat_contract : ∀ (L : ℕ) (a : ℝ), 0 < a → L ≥ 2 →
@@ -700,6 +707,9 @@ theorem constructive_discharges_c3_of_hierarchy
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -719,7 +729,7 @@ theorem constructive_discharges_c3_of_hierarchy
   intro h_rg m_gap hm h_c2
   exact constructive_c3_discharge_from_balaban_hierarchy
     Curv lat lambda_ym h_rg m_gap hm h_c2
-    H h_os1 h_os2 h_os3 m_rate (h_dominates m_gap h_c2) h_os4 h_non_trivial h_af
+    H h_os1 h_os2 h_os3 m_rate (h_dominates m_gap h_c2) h_os4 h_non_trivial h_cont h_af
 
 /-- **Theorem (Constructive Discharge of Hypothesis C3)**:
     Under non-perturbative RG scaling (C1) and uniform lattice transfer gap (C2),
@@ -777,6 +787,9 @@ theorem constructive_discharges_C3
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         H.schwinger 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (H.schwinger n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_af : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -793,7 +806,7 @@ theorem constructive_discharges_C3
         (nhdsWithin 0 (Set.Ioi 0))
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
-  constructive_discharges_c3_of_hierarchy Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_af
+  constructive_discharges_c3_of_hierarchy Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-- Pre-constructed input identity for Hypothesis (C3) (backwards compatibility). -/
 theorem constructive_discharges_C3_id
@@ -2148,6 +2161,9 @@ noncomputable def os_of_haar_continuum_limit
       P ∉ Curv.eomIdeal → ∃ x : EuclideanSpace4,
         0 < toCoords x 0 ∧
         S_lim 2 ![.localCurv (Curv.conj P), .localCurv P] ![timeReflect x, x] ≠ 0)
+    (h_cont : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv),
+      ContinuousOn (S_lim n ops)
+        { x : Fin n → EuclideanSpace4 | ∀ i j : Fin n, i ≠ j → x i ≠ x j })
     (h_uv : ∀ (x : EuclideanSpace4),
       x ≠ 0 →
       let P := Curv.tr_F_sq
@@ -2228,6 +2244,7 @@ noncomputable def os_of_haar_continuum_limit
   mass_rate := m_phys
   mass_rate_pos := hm_phys
   os4_exponential_clustering := limit_transfer_os4_exponential_clustering S_lat S_lim h_lim m_phys h_os4
+  schwinger_continuousOn := h_cont
   os_short_distance_asymptotic_freedom := h_uv
 
 /-- Pointwise smeared integrand `(∏ i, f i (x i)) * S_lim n ops x` on `(ℝ⁴)ⁿ`. -/
