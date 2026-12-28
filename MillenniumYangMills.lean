@@ -2332,8 +2332,11 @@ theorem standardHamU_ortho_norm (m : ℝ) (hm : 0 ≤ m) (ψ : standardH2U.{u_st
 
 /-- **Osterwalder–Schrader Reconstruction Statement** (OS I, 1973; OS II, 1975, pp. 282, 287; PR 7636):
 Formalizes the proposition that any Euclidean Yang–Mills theory `os : OsterwalderSchraderYangMills G Curv`
-reconstructs a relativistic `WightmanQuantumYangMills G ℋ Curv` satisfying all six canonical OS II conditions
-and `HasMassGap G ℋ theory`. -/
+reconstructs a relativistic `WightmanCore G ℋ Curv` satisfying all six canonical OS II conditions
+and `HasMassGapCore G ℋ theory`. `os_embed` and clauses `[1]`–`[5]` are scoped to `Curv.Poly`
+(embedded via `ObservableLabel.localCurv`) so that `[SeparableSpace ℋ]` is guaranteed (whereas
+`ObservableLabel.wilsonChar` ranges over arbitrary `ClassFunction G` with no continuity or
+countability constraint). -/
 def OSReconstructionStatement.{u_G, u_H}
     {G : Type u_G} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
@@ -2343,7 +2346,7 @@ def OSReconstructionStatement.{u_G, u_H}
     (theory : WightmanCore G ℋ Curv)
     (euclidean_contraction : ℝ → (ℋ →L[ℂ] ℋ))
     (euclidean_contraction_dom : ℝ → theory.domain → theory.domain)
-    (os_embed : (n : ℕ) → (Fin n → ObservableLabel G Curv) →
+    (os_embed : (n : ℕ) → (Fin n → Curv.Poly) →
       (Fin n → EuclideanSpace4) → theory.domain),
     (∀ (t : ℝ) (ψ : theory.domain),
        (euclidean_contraction_dom t ψ : ℋ) = euclidean_contraction t (ψ : ℋ)) ∧
@@ -2354,33 +2357,34 @@ def OSReconstructionStatement.{u_G, u_H}
     (∀ ψ : theory.domain,
        HasDerivWithinAt (fun t : ℝ => euclidean_contraction t (ψ : ℋ))
          (- theory.Hamiltonian ψ) (Set.Ici 0) 0) ∧
-    (∀ (n m : ℕ) (ops1 : Fin n → ObservableLabel G Curv)
-       (ops2 : Fin m → ObservableLabel G Curv)
+    (∀ (n m : ℕ) (ops1 : Fin n → Curv.Poly)
+       (ops2 : Fin m → Curv.Poly)
        (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4),
        StrictlyTimeOrderedPos X →
        StrictlyTimeOrderedPos Y →
        inner ℂ (os_embed n ops1 X : ℋ) (os_embed m ops2 Y : ℋ) =
-         os.schwinger (n + m) (safeReflectConcatLabels ops1 ops2)
+         os.schwinger (n + m)
+           (safeReflectConcatLabels (fun i => .localCurv (ops1 i)) (fun j => .localCurv (ops2 j)))
            (safeReflectConcatMixed X Y)) ∧
-    (∀ (ops0 : Fin 0 → ObservableLabel G Curv) (X0 : Fin 0 → EuclideanSpace4),
+    (∀ (ops0 : Fin 0 → Curv.Poly) (X0 : Fin 0 → EuclideanSpace4),
        (os_embed 0 ops0 X0 : ℋ) = theory.vacuum) ∧
     Dense (Submodule.span ℂ
-      { ψ : ℋ | ∃ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      { ψ : ℋ | ∃ (n : ℕ) (ops : Fin n → Curv.Poly)
         (X : Fin n → EuclideanSpace4),
         StrictlyTimeOrderedPos X ∧ ψ = (os_embed n ops X : ℋ) } : Set ℋ) ∧
-    (∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+    (∀ (n : ℕ) (ops : Fin n → Curv.Poly)
        (X : Fin n → EuclideanSpace4) (t : ℝ) (a : MinkowskiSpace),
        StrictlyTimeOrderedPos X → 0 ≤ t → toCoords a 0 = 0 →
        (os_embed n ops (euclideanShift t a X) : ℋ) =
          euclidean_contraction t
            (theory.poincare_rep (PoincareGroup.ofTranslation a) (os_embed n ops X : ℋ))) ∧
-    (∀ (n m : ℕ) (ops1 : Fin n → ObservableLabel G Curv)
-       (ops2 : Fin m → ObservableLabel G Curv)
+    (∀ (n m : ℕ) (ops1 : Fin n → Curv.Poly)
+       (ops2 : Fin m → Curv.Poly)
        (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4)
        (P : Curv.Poly) (t : ℝ) (a : MinkowskiSpace),
        StrictlyTimeOrderedPos X → StrictlyTimeOrderedPos Y → 0 < t → toCoords a 0 = 0 →
        inner ℂ (os_embed n ops1 X : ℋ)
-         (os_embed (m + 1) (Fin.cons (.localCurv P) ops2)
+         (os_embed (m + 1) (Fin.cons P ops2)
            (Fin.cons (vec4 t (toCoords a 1) (toCoords a 2) (toCoords a 3)) (euclideanShift t 0 Y)) : ℋ) =
        theory.local_field_form P a
          (euclidean_contraction_dom t (os_embed n ops1 X))
