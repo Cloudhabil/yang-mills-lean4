@@ -2250,7 +2250,7 @@ theorem charFunctionalTrunc_one_os0_bound
     (op : ObservableLabel G Curv) :
     ∃ (α : ℝ) (s : ℕ), 0 < α ∧
       ∀ (f : SchwartzMap EuclideanSpace4 ℂ),
-        ‖charFunctionalTrunc os op 1 f‖ ≤ 1 + α * SchwartzMap.seminorm ℝ s s f := by
+        ‖charFunctionalTrunc os op 1 f‖ ≤ 1 + α * schwartzFullSeminorm s f := by
   obtain ⟨α, β, s, hα, _hβ, h_smeared, _⟩ := os.os0_temperedness 1 (fun _ => op)
   refine ⟨α, s, hα, fun f => ?_⟩
   unfold charFunctionalTrunc
@@ -2267,7 +2267,7 @@ theorem charFunctionalTrunc_one_os0_bound
     Fin.prod_univ_one] at h1
   have h_term1 : ‖(Complex.I ^ 1 / (Nat.factorial 1 : ℂ)) *
       os.schwinger_smeared 1 (fun _ => op) (fun _ => f)‖ ≤
-      α * SchwartzMap.seminorm ℝ s s f := by
+      α * schwartzFullSeminorm s f := by
     rw [norm_mul]
     simp only [pow_one, Nat.factorial_one, Nat.cast_one, div_one, Complex.norm_I, one_mul]
     exact h1

@@ -1991,7 +1991,7 @@ theorem std_smeared_cluster_bound {G : Type*} [TopologicalSpace G] [Group G] [Co
     (_h_disj : DisjointSupports f) :
     ‖stdSchwingerSmeared Curv n (fun i => gen (idx i)) f‖ ≤
       balabanConstructiveParameters.alpha ^ n * (Nat.factorial n : ℝ) ^ balabanConstructiveParameters.beta *
-      ∏ i : Fin n, SchwartzMap.seminorm ℝ balabanConstructiveParameters.s balabanConstructiveParameters.s (f i) := by
+      ∏ i : Fin n, schwartzFullSeminorm balabanConstructiveParameters.s (f i) := by
   cases n with
   | zero =>
     unfold stdSchwingerSmeared
@@ -2012,7 +2012,7 @@ theorem std_smeared_cluster_bound {G : Type*} [TopologicalSpace G] [Group G] [Co
     have h_fac_pos : 0 ≤ (Nat.factorial (Nat.succ n) : ℝ) ^ balabanConstructiveParameters.beta := by
       dsimp [balabanConstructiveParameters]
       positivity
-    have h_sem_pos : 0 ≤ ∏ i : Fin (Nat.succ n), SchwartzMap.seminorm ℝ balabanConstructiveParameters.s balabanConstructiveParameters.s (f i) := by
+    have h_sem_pos : 0 ≤ ∏ i : Fin (Nat.succ n), schwartzFullSeminorm balabanConstructiveParameters.s (f i) := by
       apply Finset.prod_nonneg
       intro i _
       exact apply_nonneg _ _

@@ -409,6 +409,10 @@ def wickMatrix : Matrix (Fin 4) (Fin 4) ℂ :=
 def wickMatrixInv : Matrix (Fin 4) (Fin 4) ℂ :=
   Matrix.diagonal ![-Complex.I, 1, 1, 1]
 
+/-- Time-reflection matrix $\theta = \mathrm{diag}(-1, 1, 1, 1)$ on $\mathbb{R}^4$. -/
+def timeReflectMatrix : Matrix (Fin 4) (Fin 4) ℝ :=
+  Matrix.diagonal (toCoords (vec4 (-1) 1 1 1))
+
 /-- Wick-rotated complex Lorentz matrix $\tilde{R} = W R W^{-1}$ for a Euclidean matrix $R \in \mathrm{SO}(4)$. -/
 def wickRotateMatrix (R : Matrix (Fin 4) (Fin 4) ℝ) : Matrix (Fin 4) (Fin 4) ℂ :=
   wickMatrix * R.map Complex.ofReal * wickMatrixInv
@@ -1020,6 +1024,14 @@ structure CurvaturePolynomialAlgebra (G : Type*) [TopologicalSpace G] [Group G]
       (μ ν : Fin m → Fin 4),
       conj (inv_contract m T hT (fun k => F (μ k) (ν k))) =
         inv_contract m T hT (fun k => F (μ k) (ν k))
+  /-- Compatibility of Hermitian conjugation with the Wick-rotated Euclidean $\mathrm{SO}(4)$ action:
+      since $\overline{W R W^{-1}} = W (\theta R \theta) W^{-1}$, conjugation intertwines
+      `transform R` with `transform (θ R θ)` (required for OS reflection positivity of rotations
+      and Klein–Landau analytic continuation). -/
+  conj_transform_euclid :
+    ∀ (R : Matrix (Fin 4) (Fin 4) ℝ) (P : Poly),
+      R.transpose * R = 1 → Matrix.det R = 1 →
+      conj (transform R P) = transform (timeReflectMatrix * R * timeReflectMatrix) (conj P)
 
   /-- Distinguished scalar Lagrangian density $\mathrm{Tr}(F_{\mu\nu} F^{\mu\nu})$ of scaling dimension $4$ -/
   tr_F_sq : Poly
@@ -1638,6 +1650,14 @@ def applyWilsonList {G ℋ : Type*} [Group G]
       let ψ' := applyWilsonList D W hW rest ψ
       ⟨W gamma chi ψ', hW gamma chi ψ'⟩
 
+/-- Full Schwartz seminorm $\max_{k \le s,\, m \le s} \sup_x \|x\|^k \|D^m f(x)\|$,
+    avoiding the scale-invariance degeneracy of the single diagonal seminorm
+    `SchwartzMap.seminorm ℝ s s` (which is invariant under $f(x) \mapsto f(\lambda x)$ and
+    would force every constant 1-point function $S_1$ to vanish). -/
+noncomputable def schwartzFullSeminorm {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (s : ℕ) : Seminorm ℝ (SchwartzMap E ℂ) :=
+  (Finset.Iic (s, s)).sup (fun m : ℕ × ℕ => SchwartzMap.seminorm ℝ m.1 m.2)
+
 /-- Relativistic Quantum Field Theory **Core** on $\mathbb{R}^{1,3}$ with compact simple gauge group $G$
 and classical curvature polynomial algebra `Curv`, satisfying the Wightman Axioms (W0)–(W3),
 local curvature operator-valued tempered distributions, and short-distance asymptotic freedom of
@@ -1711,11 +1731,11 @@ structure WightmanCore (G : Type*) (ℋ : Type*)
   /-- Operator-Valued Tempered Distributions $\mathcal{O}_P(f)$ -/
   smeared_field : Curv.Poly →ₗ[ℂ] (SchwartzMap MinkowskiSpace ℂ →ₗ[ℂ] (domain →ₗ[ℂ] domain))
 
-  /-- Temperedness (Continuity) -/
+    /-- Temperedness (Continuity) -/
   smeared_field_tempered : ∀ (P : Curv.Poly) (ψ φ : domain),
     ∃ (C : ℝ) (k : ℕ), 0 < C ∧
       ∀ f : SchwartzMap MinkowskiSpace ℂ,
-        ‖inner ℂ (φ : ℋ) (smeared_field P f ψ : ℋ)‖ ≤ C * SchwartzMap.seminorm ℝ k k f
+        ‖inner ℂ (φ : ℋ) (smeared_field P f ψ : ℋ)‖ ≤ C * schwartzFullSeminorm k f
 
   /-- Faithful On-Shell Representation (Jaffe–Witten §4, p. 6) -/
   smeared_field_non_trivial : ∀ (P : Curv.Poly),
@@ -1834,7 +1854,7 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
     ∃ (C : ℝ) (k : ℕ), 0 < C ∧
       ∀ f : SchwartzMap MinkowskiSpace ℂ,
         ‖inner ℂ (φ : ℋ) (stress_energy_field μ ν f ψ : ℋ)‖ ≤
-          C * SchwartzMap.seminorm ℝ k k f
+          C * schwartzFullSeminorm k f
   stress_tensor_symmetric : ∀ (μ ν : Fin 4) (f : SchwartzMap MinkowskiSpace ℂ),
     stress_energy_field μ ν f = stress_energy_field ν μ f
   stress_energy_poincare_covariant :
@@ -1894,22 +1914,24 @@ structure WightmanQuantumYangMills (G : Type*) (ℋ : Type*)
 
   /-- Short-Distance Operator Product Expansion (OPE) with logarithmic RG slack -/
   operator_product_expansion :
-    ∀ (P Q : Curv.Poly) (D : ℕ) (x : MinkowskiSpace) (hx : x ≠ 0),
-      SpacelikeSeparated x 0 →
+    ∀ (P Q : Curv.Poly) (D : ℕ),
       Curv.classicalDim P + Curv.classicalDim Q ≤ D →
-      ∃ (basis : Finset Curv.Poly) (vev : Curv.Poly → ℂ),
+      ∃ (basis : Finset Curv.Poly),
         (∀ R ∈ basis, Curv.classicalDim R ≤ D) ∧
-        ∀ ε : ℝ, 0 < ε →
-          Filter.Tendsto
-            (fun (scale : ℝ) =>
-              if h_scale : scale ≠ 0 then
-                have h_scaled : scale • x ≠ 0 := smul_ne_zero h_scale hx
-                (scale ^ (((Curv.classicalDim P + Curv.classicalDim Q : ℝ) - (D : ℝ)) + ε)) *
-                ‖wightman_two_point P Q ⟨scale • x, h_scaled⟩ -
-                   ∑ R ∈ basis, (Curv.ope_coeff P Q R (scale • x)) * vev R‖
-              else 0)
-            (nhdsWithin 0 (Set.Ioi 0))
-            (nhds 0)
+        ∀ (x : MinkowskiSpace) (hx : x ≠ 0),
+          SpacelikeSeparated x 0 →
+          ∀ ε : ℝ, 0 < ε →
+            Filter.Tendsto
+              (fun (scale : ℝ) =>
+                if h_scale : scale ≠ 0 then
+                  have h_scaled : scale • x ≠ 0 := smul_ne_zero h_scale hx
+                  (scale ^ (((Curv.classicalDim P + Curv.classicalDim Q : ℝ) - (D : ℝ)) + ε)) *
+                  ‖wightman_two_point P Q ⟨scale • x, h_scaled⟩ -
+                     ∑ R ∈ basis, (Curv.ope_coeff P Q R (scale • x)) *
+                       local_field_form R 0 ⟨vacuum, vacuum_in_domain⟩ ⟨vacuum, vacuum_in_domain⟩‖
+                else 0)
+              (nhdsWithin 0 (Set.Ioi 0))
+              (nhds 0)
 
   /-- Non-Local Gauge-Invariant Wilson Loop Operators $W(\gamma, \chi) : \mathcal{D} \to \mathcal{H}$ -/
   wilson_operator : ClosedLoop4D → ClassFunction G → (domain →ₗ[ℂ] ℋ)
@@ -2028,12 +2050,12 @@ def euclideanShift {n : ℕ} (t : ℝ) (a : MinkowskiSpace) (X : Fin n → Eucli
     let ca := toCoords a
     vec4 (c 0 + t) (c 1 + ca 1) (c 2 + ca 2) (c 3 + ca 3)
 
-/-- Pairwise disjoint support condition for an $n$-tuple of Schwartz test functions on $\mathbb{R}^4$
+/-- Pairwise disjoint topological support condition for an $n$-tuple of Schwartz test functions on $\mathbb{R}^4$
 (testing the zero-time / non-coincident test function space $\mathcal{S}_0(\mathbb{R}^{4n})$ of OS I & II). -/
 def DisjointSupports {n : ℕ} (f : Fin n → SchwartzMap EuclideanSpace4 ℂ) : Prop :=
   ∀ i j : Fin n, i ≠ j →
-    Disjoint (Function.support (f i : EuclideanSpace4 → ℂ))
-             (Function.support (f j : EuclideanSpace4 → ℂ))
+    Disjoint (tsupport (f i : EuclideanSpace4 → ℂ))
+             (tsupport (f j : EuclideanSpace4 → ℂ))
 
 /-- Euclidean formulation of 4D Quantum Yang–Mills theory with compact simple gauge group $G$
 and curvature polynomial algebra `Curv`, satisfying the corrected Osterwalder–Schrader axioms
@@ -2120,7 +2142,7 @@ structure OsterwalderSchraderYangMills (G : Type*) [TopologicalSpace G] [Group G
            DisjointSupports f →
            ‖schwinger_smeared n (fun i => gen (idx i)) f‖ ≤
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-             ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)) ∧
+             ∏ i : Fin n, schwartzFullSeminorm s (f i)) ∧
         (∀ (n : ℕ) (idx : Fin n → Fin k)
            (x : Fin n → EuclideanSpace4) (r : ℝ),
            0 < r →

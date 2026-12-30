@@ -117,7 +117,7 @@ def standardRegularityOrder : SchwartzRegularityOrder where
 /-- Product Schwartz seminorm for an n-tuple of test functions f_1 ⊗ ... ⊗ f_n.
     Evaluates the uniform (s, s)-seminorm on each single-particle factor. -/
 def tensorSeminormProd (s : ℕ) {n : ℕ} (f : Fin n → SchwartzMap EuclideanSpace4 ℂ) : ℝ :=
-  ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)
+  ∏ i : Fin n, schwartzFullSeminorm s (f i)
 
 /-- The tensor seminorm product is identically 1 for the empty 0-point configuration. -/
 theorem tensorSeminormProd_zero (s : ℕ) (f : Fin 0 → SchwartzMap EuclideanSpace4 ℂ) :
@@ -127,7 +127,7 @@ theorem tensorSeminormProd_zero (s : ℕ) (f : Fin 0 → SchwartzMap EuclideanSp
 
 /-- The tensor seminorm product on a 1-point function equals the single-particle seminorm. -/
 theorem tensorSeminormProd_one (s : ℕ) (f : Fin 1 → SchwartzMap EuclideanSpace4 ℂ) :
-    tensorSeminormProd s f = SchwartzMap.seminorm ℝ s s (f 0) := by
+    tensorSeminormProd s f = schwartzFullSeminorm s (f 0) := by
   unfold tensorSeminormProd
   have h_univ : (Finset.univ : Finset (Fin 1)) = {0} := rfl
   rw [h_univ, Finset.prod_singleton]
@@ -138,17 +138,17 @@ theorem tensorSeminormProd_nonneg (s : ℕ) {n : ℕ} (f : Fin n → SchwartzMap
   unfold tensorSeminormProd
   apply Finset.prod_nonneg
   intro i _hi
-  exact apply_nonneg (SchwartzMap.seminorm ℝ s s) (f i)
+  exact apply_nonneg (schwartzFullSeminorm s) (f i)
 
 /-- Monotonicity of tensor product seminorms under component-wise bounds. -/
 theorem tensorSeminormProd_mono (s : ℕ) {n : ℕ}
     (f g : Fin n → SchwartzMap EuclideanSpace4 ℂ)
-    (h_le : ∀ i : Fin n, SchwartzMap.seminorm ℝ s s (f i) ≤ SchwartzMap.seminorm ℝ s s (g i)) :
+    (h_le : ∀ i : Fin n, schwartzFullSeminorm s (f i) ≤ schwartzFullSeminorm s (g i)) :
     tensorSeminormProd s f ≤ tensorSeminormProd s g := by
   unfold tensorSeminormProd
   apply Finset.prod_le_prod₀
   · intro i _hi
-    exact apply_nonneg (SchwartzMap.seminorm ℝ s s) (f i)
+    exact apply_nonneg (schwartzFullSeminorm s) (f i)
   · intro i _hi
     exact h_le i
 
@@ -186,14 +186,14 @@ theorem disjoint_supports_one (f : Fin 1 → SchwartzMap EuclideanSpace4 ℂ) :
 
 /-- Test function scaling: seminorm scales linearly under real scalar multiplication. -/
 theorem schwartz_seminorm_smul_real (s : ℕ) (c : ℝ) (f : SchwartzMap EuclideanSpace4 ℂ) :
-    SchwartzMap.seminorm ℝ s s (c • f) = ‖c‖ * SchwartzMap.seminorm ℝ s s f :=
-  map_smul_eq_mul (SchwartzMap.seminorm ℝ s s) c f
+    schwartzFullSeminorm s (c • f) = ‖c‖ * schwartzFullSeminorm s f :=
+  map_smul_eq_mul (schwartzFullSeminorm s) c f
 
 /-- Test function subadditivity: seminorm obeys triangle inequality under addition. -/
 theorem schwartz_seminorm_add (s : ℕ) (f g : SchwartzMap EuclideanSpace4 ℂ) :
-    SchwartzMap.seminorm ℝ s s (f + g) ≤
-    SchwartzMap.seminorm ℝ s s f + SchwartzMap.seminorm ℝ s s g :=
-  map_add_le_add (SchwartzMap.seminorm ℝ s s) f g
+    schwartzFullSeminorm s (f + g) ≤
+    schwartzFullSeminorm s f + schwartzFullSeminorm s g :=
+  map_add_le_add (schwartzFullSeminorm s) f g
 
 /-- Terminating graded sequence of positive-time test functions.
     Represents an element in the terminating direct sum S₊ = ⨁_{n=0}^N S₊(ℝ⁴ⁿ). -/
@@ -700,13 +700,13 @@ theorem appendix_integrand_schwartz_bound
     (x : Fin n → EuclideanSpace4)
     (h_schwartz : ∀ i : Fin n,
       (1 + ‖x i‖ ^ 2) ^ (p.s * n) * ‖(f i : EuclideanSpace4 → ℂ) (x i)‖ ≤
-        schwartzIntegrationFactor p.s n * SchwartzMap.seminorm ℝ p.s p.s (f i)) :
+        schwartzIntegrationFactor p.s n * schwartzFullSeminorm p.s (f i)) :
     ‖(∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * S x‖ ≤ appendixSmearedBound p n r f := by
   have h_int := appendix_integrand_pointwise_bound p n S r hr f h_sep h_pointwise x
   have h_prod_le : ∏ i : Fin n, ((1 + ‖x i‖ ^ 2) ^ (p.s * n) * ‖(f i : EuclideanSpace4 → ℂ) (x i)‖) ≤
       (schwartzIntegrationFactor p.s n ^ n) * tensorSeminormProd p.s f := by
     have h_step : ∏ i : Fin n, ((1 + ‖x i‖ ^ 2) ^ (p.s * n) * ‖(f i : EuclideanSpace4 → ℂ) (x i)‖) ≤
-        ∏ i : Fin n, (schwartzIntegrationFactor p.s n * SchwartzMap.seminorm ℝ p.s p.s (f i)) := by
+        ∏ i : Fin n, (schwartzIntegrationFactor p.s n * schwartzFullSeminorm p.s (f i)) := by
       apply Finset.prod_le_prod₀
       · intro i _
         have h1 : 0 ≤ (1 + ‖x i‖ ^ 2) ^ (p.s * n) := by positivity
@@ -714,7 +714,7 @@ theorem appendix_integrand_schwartz_bound
         exact mul_nonneg h1 h2
       · intro i _
         exact h_schwartz i
-    have h_prod_mul : ∏ i : Fin n, (schwartzIntegrationFactor p.s n * SchwartzMap.seminorm ℝ p.s p.s (f i)) =
+    have h_prod_mul : ∏ i : Fin n, (schwartzIntegrationFactor p.s n * schwartzFullSeminorm p.s (f i)) =
         (schwartzIntegrationFactor p.s n ^ n) * tensorSeminormProd p.s f := by
       rw [Finset.prod_mul_distrib]
       rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]

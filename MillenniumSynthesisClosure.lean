@@ -403,7 +403,7 @@ noncomputable def su2_constructive_witness_of_3pillars
            DisjointSupports f →
            ‖S_smeared n (fun i => gen (idx i)) f‖ ≤
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-             ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)))
+             ∏ i : Fin n, schwartzFullSeminorm s (f i)))
     (h0 : ∀ k ops x, S_lat k 0 ops x = 1)
     (h_defect : ∀ (n : ℕ)
       (ops : Fin n → ObservableLabel SU2
@@ -691,7 +691,7 @@ theorem constructive_su2_millennium_synthesis
            YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra),
         ∃ (α : ℝ) (s : ℕ), 0 < α ∧
           ∀ (f : SchwartzMap EuclideanSpace4 ℂ),
-            ‖charFunctionalTrunc w.os op 1 f‖ ≤ 1 + α * SchwartzMap.seminorm ℝ s s f)) ∧
+            ‖charFunctionalTrunc w.os op 1 f‖ ≤ 1 + α * schwartzFullSeminorm s f)) ∧
     (∀ (L T : ℕ) {β : ℝ}, 10 < β →
       (YangMills.HypercubicPolymerCounting.rectPlaquetteSheet L T).card = L * T ∧
       Real.exp (-β * ((L * T : ℕ) : ℝ)) ≤
@@ -1095,7 +1095,7 @@ noncomputable def su3_constructive_witness_of_3pillars
            DisjointSupports f →
            ‖S_smeared n (fun i => gen (idx i)) f‖ ≤
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-             ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)))
+             ∏ i : Fin n, schwartzFullSeminorm s (f i)))
     (h0 : ∀ k ops x, S_lat k 0 ops x = 1)
     (h_defect : ∀ (n : ℕ)
       (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
@@ -1386,7 +1386,7 @@ theorem constructive_su3_millennium_synthesis
            YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra),
         ∃ (α : ℝ) (s : ℕ), 0 < α ∧
           ∀ (f : SchwartzMap EuclideanSpace4 ℂ),
-            ‖charFunctionalTrunc w.os op 1 f‖ ≤ 1 + α * SchwartzMap.seminorm ℝ s s f)) ∧
+            ‖charFunctionalTrunc w.os op 1 f‖ ≤ 1 + α * schwartzFullSeminorm s f)) ∧
     (∀ (L T : ℕ) {β : ℝ}, 10 < β →
       (YangMills.HypercubicPolymerCounting.rectPlaquetteSheet L T).card = L * T ∧
       Real.exp (-β * ((L * T : ℕ) : ℝ)) ≤

@@ -3398,6 +3398,69 @@ noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
     rw [h_smul, map_prod]
     congr 1
     exact Finset.prod_congr rfl fun k _ => hF k (idx k))
+  conj_transform_euclid := fun R P hO _ => Subtype.ext (by
+    have h_conj_mat : (wickRotateMatrix R).map (starRingEnd ℂ) =
+        wickRotateMatrix (timeReflectMatrix * R * timeReflectMatrix) := by
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [wickRotateMatrix, wickMatrix, wickMatrixInv, timeReflectMatrix,
+          vec4, ofCoords, toCoords, Matrix.mul_apply, Matrix.diagonal_apply]
+    have h_theta_ortho :
+        (timeReflectMatrix * R * timeReflectMatrix).transpose *
+          (timeReflectMatrix * R * timeReflectMatrix) = 1 := by
+      have hθT : timeReflectMatrix.transpose = timeReflectMatrix := by
+        ext i j; fin_cases i <;> fin_cases j <;>
+          simp [timeReflectMatrix, vec4, ofCoords, toCoords, Matrix.diagonal_apply]
+      have hθ2 : timeReflectMatrix * timeReflectMatrix = 1 := by
+        ext i j; fin_cases i <;> fin_cases j <;>
+          simp [timeReflectMatrix, vec4, ofCoords, toCoords, Matrix.mul_apply, Matrix.diagonal_apply]
+      calc (timeReflectMatrix * R * timeReflectMatrix).transpose *
+              (timeReflectMatrix * R * timeReflectMatrix)
+          = timeReflectMatrix * R.transpose * (timeReflectMatrix * timeReflectMatrix) *
+              R * timeReflectMatrix := by simp [Matrix.transpose_mul, hθT, Matrix.mul_assoc]
+        _ = timeReflectMatrix * (R.transpose * R) * timeReflectMatrix := by
+              rw [hθ2]; simp [Matrix.mul_assoc]
+        _ = 1 := by rw [hO]; simp [hθ2]
+    have h_conj_deriv : ∀ (μ : Fin 4) (f : CoordPoly d),
+        coordConj (coordDeriv μ f) = coordDeriv μ (coordConj f) := by
+      intro μ f
+      induction f using MvPolynomial.induction_on with
+      | C c =>
+        simp [coordConj_C, Derivation.map_algebraMap]
+      | add f g hf hg =>
+        simp [map_add, hf, hg]
+      | mul_X f v hf =>
+        rcases v with ⟨α, ν, a⟩
+        rw [coordDeriv_leibniz, map_add, map_mul, map_mul, hf, coordConj_X,
+          coordDeriv_X, coordConj_X, map_mul, coordConj_X, coordDeriv_leibniz, coordDeriv_X]
+    have h_conj_actJet : ∀ (M : Matrix (Fin 4) (Fin 4) ℂ) (v : JetVar d),
+        coordConj (actJet M v) = actJet (M.map (starRingEnd ℂ)) v := by
+      intro M ⟨α, ν, a⟩
+      induction α using Multiset.induction_on with
+      | empty =>
+        rw [actJet_zero, actJet_zero, map_sum]
+        refine Finset.sum_congr rfl fun ν' _ => ?_
+        rw [coordConj_smul, coordConj_X, Matrix.map_apply]
+      | cons μ α ih =>
+        rw [actJet_cons, actJet_cons, map_sum]
+        refine Finset.sum_congr rfl fun μ' _ => ?_
+        rw [coordConj_smul, h_conj_deriv, ih, Matrix.map_apply]
+    have h_conj_tc : ∀ (M : Matrix (Fin 4) (Fin 4) ℂ) (f : CoordPoly d),
+        coordConj (transformCoord M f) = transformCoord (M.map (starRingEnd ℂ)) (coordConj f) := by
+      intro M f
+      induction f using MvPolynomial.induction_on with
+      | C c =>
+        simp [transformCoord, coordConj_C, MvPolynomial.algebraMap_eq]
+      | add f g hf hg =>
+        simp [map_add, hf, hg]
+      | mul_X f v hf =>
+        rw [map_mul, map_mul, hf, transformCoord_X, h_conj_actJet,
+          map_mul, coordConj_X, map_mul, transformCoord_X]
+    change coordConj (transformCoord (effectiveTransformMat R) P.1) =
+      transformCoord (effectiveTransformMat (timeReflectMatrix * R * timeReflectMatrix)) (coordConj P.1)
+    rw [effectiveTransformMat_of_ortho R hO,
+      effectiveTransformMat_of_ortho (timeReflectMatrix * R * timeReflectMatrix) h_theta_ortho,
+      h_conj_tc, h_conj_mat])
   tr_F_sq := ⟨trFSqAmb L, trFSqAmb_inPoly L⟩
   tr_F_sq_nonzero := fun h => trFSqAmb_nonzero L (congrArg Subtype.val h)
   tr_F_sq_dim := by

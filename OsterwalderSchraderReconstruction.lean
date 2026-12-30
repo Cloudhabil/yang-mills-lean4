@@ -394,7 +394,7 @@ structure ConstructiveSchwingerHierarchy
     DisjointSupports f →
     ‖schwinger_smeared n (fun i => gen (idx i)) f‖ ≤
       (balaban_param.alpha ^ n) * ((Nat.factorial n : ℝ) ^ balaban_param.beta) *
-      ∏ i : Fin n, SchwartzMap.seminorm ℝ balaban_param.s balaban_param.s (f i)
+      ∏ i : Fin n, schwartzFullSeminorm balaban_param.s (f i)
   /-- Bałaban Cluster Pointwise Singularity Bound (OS II Eq. 4.2):
       ‖S_n(x)‖ ≤ α^n (n!)^β (1 + ∑ ‖x_i‖²)^{sn} (1 + 1/r)^{sn} -/
   pointwise_singularity_bound : ∀ (k : ℕ) (gen : Fin k → ObservableLabel G Curv)
@@ -422,7 +422,7 @@ theorem constructive_hierarchy_satisfies_os0_temperedness
          DisjointSupports f →
          ‖H.schwinger_smeared n (fun i => gen (idx i)) f‖ ≤
            (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-           ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)) ∧
+           ∏ i : Fin n, schwartzFullSeminorm s (f i)) ∧
       (∀ (n : ℕ) (idx : Fin n → Fin k)
          (x : Fin n → EuclideanSpace4) (r : ℝ),
          0 < r →
@@ -448,7 +448,7 @@ theorem constructive_hierarchy_appendix_bound
     (h_disj : DisjointSupports f) :
     ‖H.schwinger_smeared n (fun i => gen (idx i)) f‖ ≤
       (H.balaban_param.alpha ^ n) * ((Nat.factorial n : ℝ) ^ H.balaban_param.beta) *
-      ∏ i : Fin n, SchwartzMap.seminorm ℝ H.balaban_param.s H.balaban_param.s (f i) :=
+      ∏ i : Fin n, schwartzFullSeminorm H.balaban_param.s (f i) :=
   H.smeared_cluster_bound k gen n idx f h_disj
 
 /-- **Theorem (Mayer Tree Expansion Closes the (E0'') and (E0') Loop)**:
@@ -465,7 +465,7 @@ theorem constructive_hierarchy_tree_cluster_satisfies_e0
          DisjointSupports f →
          ‖H.schwinger_smeared n (fun i => gen (idx i)) f‖ ≤
            (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-           ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)) ∧
+           ∏ i : Fin n, schwartzFullSeminorm s (f i)) ∧
       (∀ (n : ℕ) (idx : Fin n → Fin k)
          (x : Fin n → EuclideanSpace4) (r : ℝ),
          0 < r →
@@ -2104,7 +2104,7 @@ noncomputable def os_of_haar_continuum_limit
            DisjointSupports f →
            ‖S_smeared n (fun i => gen (idx i)) f‖ ≤
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
-             ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i)))
+             ∏ i : Fin n, schwartzFullSeminorm s (f i)))
     (h0 : ∀ k ops x, S_lat k 0 ops x = 1)
     (h_defect : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
@@ -2196,13 +2196,13 @@ noncomputable def os_of_haar_continuum_limit
       have h_pow : α ^ n ≤ (max α C_temp) ^ n := pow_le_pow_left₀ hα.le (le_max_left _ _) n
       have h_fac : (Nat.factorial n : ℝ) ^ β ≤ (Nat.factorial n : ℝ) ^ (max β (r_fac : ℝ)) :=
         Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast Nat.factorial_pos n) (le_max_left _ _)
-      have h_sem : 0 ≤ ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i) :=
-        Finset.prod_nonneg fun i _ => apply_nonneg (SchwartzMap.seminorm ℝ s s) (f i)
+      have h_sem : 0 ≤ ∏ i : Fin n, schwartzFullSeminorm s (f i) :=
+        Finset.prod_nonneg fun i _ => apply_nonneg (schwartzFullSeminorm s) (f i)
       calc ‖S_smeared n (fun i => gen (idx i)) f‖
           ≤ α ^ n * (Nat.factorial n : ℝ) ^ β *
-              ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i) := h_sm n idx f hf
+              ∏ i : Fin n, schwartzFullSeminorm s (f i) := h_sm n idx f hf
         _ ≤ (max α C_temp) ^ n * (Nat.factorial n : ℝ) ^ (max β (r_fac : ℝ)) *
-              ∏ i : Fin n, SchwartzMap.seminorm ℝ s s (f i) := by
+              ∏ i : Fin n, schwartzFullSeminorm s (f i) := by
             gcongr
     · intro n idx x r hr h_sep
       have h_pair : Pairwise (fun i j => x i ≠ x j) := by
