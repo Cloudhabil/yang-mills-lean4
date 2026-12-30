@@ -133,6 +133,22 @@ lean_lib «Track3SpatialSeparable» where
   roots := #[`Track3SpatialSeparable]
 
 @[default_target]
+lean_lib «WidderOSPositive» where
+  roots := #[`WidderOSPositive]
+
+@[default_target]
+lean_lib «KleinLandauSemigroup» where
+  roots := #[`KleinLandauSemigroup]
+
+@[default_target]
+lean_lib «KleinLandau1983» where
+  roots := #[`KleinLandau1983]
+
+@[default_target]
+lean_lib «Track3Rotations» where
+  roots := #[`Track3Rotations]
+
+@[default_target]
 lean_lib «CurvatureJetAlgebraConstructive» where
   roots := #[`CurvatureJetAlgebraConstructive]
 
