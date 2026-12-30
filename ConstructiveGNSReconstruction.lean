@@ -80,6 +80,52 @@ def sesqOS
     (f g : PositiveTimeTestData G Curv) : ℂ :=
   osSesquilinearForm os f g
 
+/-- Strictly time-ordered positive configurations have pairwise distinct points. -/
+theorem strictlyTimeOrderedPos_pairwise_ne {n : ℕ} {X : Fin n → EuclideanSpace4}
+    (h : StrictlyTimeOrderedPos X) :
+    ∀ i j : Fin n, i ≠ j → X i ≠ X j := by
+  intro i j hij heq
+  rcases lt_or_gt_of_ne hij with hlt | hgt
+  · exact (h.2 hlt).ne (congrArg (fun p => toCoords p 0) heq)
+  · exact (h.2 hgt).ne (congrArg (fun p => toCoords p 0) heq).symm
+
+/-- Pairwise distinctness of `safeReflectConcatMixed X Y` when `X` and `Y` are positive-time
+    and internally pairwise distinct (cross pairs satisfy `x₀ < 0 < y₀`). -/
+theorem safeReflectConcatMixed_pairwise_ne {n m : ℕ}
+    {X : Fin n → EuclideanSpace4} {Y : Fin m → EuclideanSpace4}
+    (hXpos : ∀ i, 0 < toCoords (X i) 0) (hYpos : ∀ j, 0 < toCoords (Y j) 0)
+    (hXne : ∀ i j, i ≠ j → X i ≠ X j) (hYne : ∀ i j, i ≠ j → Y i ≠ Y j) :
+    ∀ i j : Fin (n + m), i ≠ j →
+      safeReflectConcatMixed X Y i ≠ safeReflectConcatMixed X Y j := by
+  intro i j hij heq
+  unfold safeReflectConcatMixed at heq
+  split_ifs at heq with hi hj hj
+  · have hidx_ne : (⟨n - 1 - i.val, by omega⟩ : Fin n) ≠ ⟨n - 1 - j.val, by omega⟩ := by
+      intro h; apply hij; ext; have := congrArg Fin.val h; dsimp at this; omega
+    have htime : X ⟨n - 1 - i.val, by omega⟩ = X ⟨n - 1 - j.val, by omega⟩ := by
+      ext μ; have := congrArg (fun p => toCoords p μ) heq
+      fin_cases μ <;> simp [timeReflect, vec4, ofCoords, toCoords] at this ⊢ <;> linarith
+    exact hXne _ _ hidx_ne htime
+  · have hlt : toCoords (timeReflect (X ⟨n - 1 - i.val, by omega⟩)) 0 < 0 := by
+      have hpos := hXpos ⟨n - 1 - i.val, by omega⟩
+      change -(toCoords (X ⟨n - 1 - i.val, by omega⟩) 0) < 0
+      linarith
+    have hgt : 0 < toCoords (Y ⟨j.val - n, by omega⟩) 0 := hYpos ⟨j.val - n, by omega⟩
+    have h0 : toCoords (timeReflect (X ⟨n - 1 - i.val, by omega⟩)) 0 =
+        toCoords (Y ⟨j.val - n, by omega⟩) 0 := congrArg (fun p => toCoords p 0) heq
+    linarith
+  · have hlt : toCoords (timeReflect (X ⟨n - 1 - j.val, by omega⟩)) 0 < 0 := by
+      have hpos := hXpos ⟨n - 1 - j.val, by omega⟩
+      change -(toCoords (X ⟨n - 1 - j.val, by omega⟩) 0) < 0
+      linarith
+    have hgt : 0 < toCoords (Y ⟨i.val - n, by omega⟩) 0 := hYpos ⟨i.val - n, by omega⟩
+    have h0 : toCoords (Y ⟨i.val - n, by omega⟩) 0 =
+        toCoords (timeReflect (X ⟨n - 1 - j.val, by omega⟩)) 0 := congrArg (fun p => toCoords p 0) heq
+    linarith
+  · have hidx_ne : (⟨i.val - n, by omega⟩ : Fin m) ≠ ⟨j.val - n, by omega⟩ := by
+      intro h; apply hij; ext; have := congrArg Fin.val h; dsimp at this; omega
+    exact hYne _ _ hidx_ne heq
+
 /-- Non-negativity of the diagonal OS reflection form `0 ≤ Re ⟨ψ, ψ⟩_OS`,
     proved directly from `os.os2_reflection_positivity`. -/
 theorem sesqOS_nonneg
@@ -94,6 +140,7 @@ theorem sesqOS_nonneg
     (fun _ => ψ.X)
     (fun _ => (1 : ℂ))
     (fun _ i => ψ.h_pos i)
+    (fun _ i j hij => strictlyTimeOrderedPos_pairwise_ne ψ.h_order i j hij)
   have h_univ : (Finset.univ : Finset (Fin 1)) = {0} := rfl
   simp only [h_univ, Finset.sum_singleton, map_one, one_mul] at h_e2
   exact h_e2
@@ -120,6 +167,7 @@ theorem sesqOS_two_point_quad_nonneg
     (fun r => (state r).X)
     c
     (fun r i => (state r).h_pos i)
+    (fun r i j hij => strictlyTimeOrderedPos_pairwise_ne (state r).h_order i j hij)
 
 /-- Expanded 2×2 OS Reflection Positivity Quadratic Form Non-Negativity (`m = 2`). -/
 theorem sesqOS_two_point_expanded_nonneg
@@ -546,6 +594,7 @@ theorem sesqOSLinear_nonneg
     (fun r => (state r).X)
     c
     (fun r i => (state r).h_pos i)
+    (fun r i j hij => strictlyTimeOrderedPos_pairwise_ne (state r).h_order i j hij)
 
 /-- **General OS Cauchy–Schwarz Inequality on `FormalPosTimeState`**:
     `‖sesqOSLinear os φ ψ + starRingEnd ℂ (sesqOSLinear os ψ φ)‖^2 ≤ 4 * (sesqOSLinear os φ φ).re * (sesqOSLinear os ψ ψ).re`. -/
@@ -1274,6 +1323,10 @@ theorem sesqOS_shift_symm
     (vec4 t 0 0 0)
     (safeReflectConcatMixed (euclideanShift t 0 f.X) g.X)
     (by simp) Matrix.det_one
+    (safeReflectConcatMixed_pairwise_ne
+      (shiftPositiveTimeTestData t ht f).h_pos g.h_pos
+      (strictlyTimeOrderedPos_pairwise_ne (shiftPositiveTimeTestData t ht f).h_order)
+      (strictlyTimeOrderedPos_pairwise_ne g.h_order))
   have h_ops :
       (fun i => match safeReflectConcatLabels f.ops g.ops i with
         | .localCurv P => .localCurv (Curv.transform 1 P)
@@ -1624,7 +1677,10 @@ theorem sesqOS_shift_clustering
       norm_num
     rw [h_sum, Real.sqrt_one]
   obtain ⟨C, hC_nonneg, h_cluster⟩ := os.os4_exponential_clustering
-    f.deg g.deg f.ops g.ops f.X g.X a f.h_pos g.h_pos ha0 ha_norm
+    f.deg g.deg f.ops g.ops f.X g.X a f.h_pos g.h_pos
+    (strictlyTimeOrderedPos_pairwise_ne f.h_order)
+    (strictlyTimeOrderedPos_pairwise_ne g.h_order)
+    ha0 ha_norm
   refine ⟨C, hC_nonneg, fun t ht => ?_⟩
   have h_trans : translateConfig (t • a) g.X = euclideanShift t 0 g.X := by
     ext j μ
@@ -2201,7 +2257,7 @@ private theorem schwinger_smeared_zero_eq_one
     (f : Fin 0 → SchwartzMap EuclideanSpace4 ℂ) :
     os.schwinger_smeared 0 ops f = 1 := by
   have h_disj : DisjointSupports f := fun i => i.elim0
-  rw [os.schwinger_smeared_integral_compat 0 ops f h_disj]
+  rw [(os.schwinger_smeared_integral_compat 0 ops f h_disj).2]
   simp [os.schwinger_zero, MeasureTheory.Measure.real_def, MeasureTheory.volume_pi]
 
 /-- Normalization of the truncated characteristic functional at `N = 0`: `𝒞_0(f) = 1`. -/

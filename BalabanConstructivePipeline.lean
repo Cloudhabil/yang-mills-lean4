@@ -1003,9 +1003,21 @@ theorem os2_grounded_discharges_c3_of_hierarchy
     (lat : WilsonLatticeYangMills G Curv)
     (lambda_ym : ℝ)
     (H : ConstructiveSchwingerHierarchy G Curv)
+    (h_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+      (∀ i : Fin n, x0 ≠ x i) →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+      H.schwinger (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) =
+        H.schwinger n ops x)
+    (h_smeared_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      DisjointSupports (Fin.cons f0 f) →
+      H.schwinger_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+        (∫ x : EuclideanSpace4, f0 x) * H.schwinger_smeared n ops f)
     (h_os1 : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
       R.transpose * R = 1 → Matrix.det R = 1 →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n
         (fun i => match ops i with
           | .localCurv P => .localCurv (Curv.transform R P)
@@ -1017,6 +1029,7 @@ theorem os2_grounded_discharges_c3_of_hierarchy
       (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
       (c : Fin m → ℂ),
       (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+      (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
       0 ≤ (∑ r : Fin m, ∑ s : Fin m,
         starRingEnd ℂ (c r) * (c s) *
           H.schwinger (deg r + deg s)
@@ -1024,6 +1037,7 @@ theorem os2_grounded_discharges_c3_of_hierarchy
             (safeReflectConcatMixed (X r) (X s))).re)
     (h_os3 : ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
       (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n (ops ∘ σ) (x ∘ σ) = H.schwinger n ops x)
     (m_rate : ℝ)
     (h_dominates : ∀ (m_gap : ℝ), HypothesisC2_UniformLatticeGap G lat m_gap → m_gap ≤ m_rate)
@@ -1035,6 +1049,8 @@ theorem os2_grounded_discharges_c3_of_hierarchy
       (a : EuclideanSpace4),
       (∀ i : Fin n, 0 < toCoords (X i) 0) →
       (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+      (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+      (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
       0 ≤ toCoords a 0 → ‖a‖ = 1 →
       ∃ C : ℝ, 0 ≤ C ∧
         ∀ (scale : ℝ), 0 ≤ scale →
@@ -1068,7 +1084,7 @@ theorem os2_grounded_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   YangMills.OS2.os2_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
+    Curv lat lambda_ym H h_local_one h_smeared_local_one h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-- Grounding of the Appendix Theorem in BalabanOS2: (E0'') implies (E0'). -/
 theorem os2_grounded_appendix_pointwise_implies_smeared
@@ -1199,9 +1215,21 @@ structure BalabanConstructiveHierarchy
     (lat : WilsonLatticeYangMills G Curv) where
   hierarchy : ConstructiveSchwingerHierarchy G Curv
   pipeline_params_eq : hierarchy.balaban_param = balabanConstructiveParameters
+  local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+    (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+    (∀ i : Fin n, x0 ≠ x i) →
+    (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+    hierarchy.schwinger (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) =
+      hierarchy.schwinger n ops x
+  smeared_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+    (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+    DisjointSupports (Fin.cons f0 f) →
+    hierarchy.schwinger_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+      (∫ x : EuclideanSpace4, f0 x) * hierarchy.schwinger_smeared n ops f
   os1_invariance : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
     (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
     R.transpose * R = 1 → Matrix.det R = 1 →
+    (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
     hierarchy.schwinger n
       (fun i => match ops i with
         | .localCurv P => .localCurv (Curv.transform R P)
@@ -1213,6 +1241,7 @@ structure BalabanConstructiveHierarchy
     (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
     (c : Fin m → ℂ),
     (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+    (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
     0 ≤ (∑ r : Fin m, ∑ s : Fin m,
       starRingEnd ℂ (c r) * (c s) *
         hierarchy.schwinger (deg r + deg s)
@@ -1220,6 +1249,7 @@ structure BalabanConstructiveHierarchy
           (safeReflectConcatMixed (X r) (X s))).re
   os3_symmetry : ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
     (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+    (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
     hierarchy.schwinger n (ops ∘ σ) (x ∘ σ) = hierarchy.schwinger n ops x
   mass_rate : ℝ
   os4_clustering : ∀ (n m : ℕ)
@@ -1230,6 +1260,8 @@ structure BalabanConstructiveHierarchy
     (a : EuclideanSpace4),
     (∀ i : Fin n, 0 < toCoords (X i) 0) →
     (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+    (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+    (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
     0 ≤ toCoords a 0 → ‖a‖ = 1 →
     ∃ C : ℝ, 0 ≤ C ∧
       ∀ (scale : ℝ), 0 ≤ scale →
@@ -1948,9 +1980,30 @@ theorem stdSchwingerSmeared_pos {G : Type*} [TopologicalSpace G] [Group G] [Comp
 theorem std_integral_compat {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     (Curv : CurvaturePolynomialAlgebra G) (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
     (f : Fin n → SchwartzMap EuclideanSpace4 ℂ) (_hdisj : DisjointSupports f) :
+    Integrable (fun x : Fin n → EuclideanSpace4 =>
+      (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * stdSchwinger Curv n ops x) ∧
     stdSchwingerSmeared Curv n ops f =
-      ∫ x : Fin n → EuclideanSpace4, (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * stdSchwinger Curv n ops x :=
-  rfl
+      ∫ x : Fin n → EuclideanSpace4, (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * stdSchwinger Curv n ops x := by
+  refine ⟨?_, rfl⟩
+  cases n with
+  | zero =>
+    have h_eq : (fun x : Fin 0 → EuclideanSpace4 =>
+        (∏ i : Fin 0, (f i : EuclideanSpace4 → ℂ) (x i)) * stdSchwinger Curv 0 ops x) =
+        fun _ => (1 : ℂ) := by
+      ext x; simp [stdSchwinger]
+    rw [h_eq]
+    haveI : IsFiniteMeasure (volume : Measure (Fin 0 → EuclideanSpace4)) := by
+      refine ⟨?_⟩
+      rw [volume_pi, Measure.pi_univ]
+      simp
+    exact integrable_const (1 : ℂ)
+  | succ m =>
+    have h_eq : (fun x : Fin (Nat.succ m) → EuclideanSpace4 =>
+        (∏ i : Fin (Nat.succ m), (f i : EuclideanSpace4 → ℂ) (x i)) * stdSchwinger Curv (Nat.succ m) ops x) =
+        fun _ => (0 : ℂ) := by
+      ext x; simp [stdSchwinger_pos Curv (Nat.succ m) (Nat.succ_ne_zero m)]
+    rw [h_eq]
+    exact integrable_zero _ _ _
 
 theorem std_smeared_linear {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     (Curv : CurvaturePolynomialAlgebra G) (n : ℕ) (ops : Fin n → ObservableLabel G Curv) (i : Fin n)
@@ -2065,7 +2118,7 @@ noncomputable def standardConstructiveSchwingerHierarchy {G : Type*} [Topologica
   balaban_param := balabanConstructiveParameters
   smeared_linear := std_smeared_linear Curv
   integral_compat := std_integral_compat Curv
-  local_linear := fun n _ops i c1 c2 _P1 _P2 _x => by
+  local_linear := fun n _ops i c1 c2 _P1 _P2 _x _hdist => by
     cases n with
     | zero => exact Fin.elim0 i
     | succ m => simp [stdSchwinger_pos Curv (Nat.succ m) (Nat.succ_ne_zero m)]
@@ -2259,7 +2312,7 @@ theorem balaban_constructive_pipeline_discharges_c3
   have h_dom := B.clustering_dominates_gap h_ex_beta m_gap h_c2
   have h_m_pos : 0 < B.mass_rate := lt_of_lt_of_le hm h_dom
   let os := constructive_os_of_balaban_hierarchy
-    B.hierarchy B.os1_invariance B.os2_positivity B.os3_symmetry
+    B.hierarchy B.local_one B.smeared_local_one B.os1_invariance B.os2_positivity B.os3_symmetry
     B.mass_rate h_m_pos B.os4_clustering B.field_non_trivial B.schwinger_continuousOn B.asymptotic_freedom
   exact ⟨os, h_dom⟩
 

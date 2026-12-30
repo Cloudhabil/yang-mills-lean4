@@ -388,6 +388,8 @@ noncomputable def su2_constructive_witness_of_3pillars
         YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
       (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
       DisjointSupports f →
+      MeasureTheory.Integrable (fun x : Fin n → EuclideanSpace4 =>
+        (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * S_lim n ops x) ∧
       S_smeared n ops f =
         ∫ x : Fin n → EuclideanSpace4,
           (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * S_lim n ops x)
@@ -405,11 +407,26 @@ noncomputable def su2_constructive_witness_of_3pillars
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
              ∏ i : Fin n, schwartzFullSeminorm s (f i)))
     (h0 : ∀ k ops x, S_lat k 0 ops x = 1)
+    (h_local_one : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel SU2
+        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
+      (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+      (∀ i : Fin n, x0 ≠ x i) →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+      S_lim (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) = S_lim n ops x)
+    (h_smeared_local_one : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel SU2
+        YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
+      (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      DisjointSupports (Fin.cons f0 f) →
+      S_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+        (∫ x : EuclideanSpace4, f0 x) * S_smeared n ops f)
     (h_defect : ∀ (n : ℕ)
       (ops : Fin n → ObservableLabel SU2
         YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
       R.transpose * R = 1 → Matrix.det R = 1 →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       ∃ δ : ℕ → ℝ, Filter.Tendsto δ Filter.atTop (nhds 0) ∧
         ∀ k, ‖S_lat k n
             (fun i => match ops i with
@@ -424,6 +441,7 @@ noncomputable def su2_constructive_witness_of_3pillars
       (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
       (c : Fin m → ℂ),
       (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+      (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
       0 ≤ (∑ r : Fin m, ∑ s : Fin m,
         starRingEnd ℂ (c r) * (c s) *
           S_lat k (deg r + deg s)
@@ -433,6 +451,7 @@ noncomputable def su2_constructive_witness_of_3pillars
       (ops : Fin n → ObservableLabel SU2
         YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra)
       (x : Fin n → EuclideanSpace4),
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       S_lat k n (ops ∘ σ) (x ∘ σ) = S_lat k n ops x)
     (m_phys : ℝ) (hm_phys : 0 < m_phys)
     (h_os4 : ∀ (n m : ℕ)
@@ -443,6 +462,8 @@ noncomputable def su2_constructive_witness_of_3pillars
       (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4) (a : EuclideanSpace4),
       (∀ i : Fin n, 0 < toCoords (X i) 0) →
       (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+      (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+      (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
       0 ≤ toCoords a 0 → ‖a‖ = 1 →
       ∃ C_fg : ℝ, 0 ≤ C_fg ∧
         ∀ (k : ℕ) (scale : ℝ), 0 ≤ scale →
@@ -458,6 +479,7 @@ noncomputable def su2_constructive_witness_of_3pillars
       (i : Fin n) (c1 c2 : ℂ)
       (P1 P2 : YangMills.CurvatureJetConstructive.su2CurvaturePolynomialAlgebra.Poly)
       (x : Fin n → EuclideanSpace4),
+      (∀ j k : Fin n, j ≠ k → x j ≠ x k) →
       S_lim n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
         c1 * S_lim n (Function.update ops i (.localCurv P1)) x +
         c2 * S_lim n (Function.update ops i (.localCurv P2)) x)
@@ -529,9 +551,9 @@ noncomputable def su2_constructive_witness_of_3pillars
     ConstructiveContinuumSU2Witness :=
   let os := YangMills.OsterwalderSchrader.os_of_haar_continuum_limit
     S_lat S_lim h_lim S_smeared h_smeared_linear h_smeared_compat
-    C_temp hC_temp r_fac hr_fac h_temp h_smeared_os0 h0
-    (fun n ops R v x hR hdet => by
-      obtain ⟨δ, hδ, hb⟩ := h_defect n ops R v x hR hdet
+    C_temp hC_temp r_fac hr_fac h_temp h_smeared_os0 h0 h_local_one h_smeared_local_one
+    (fun n ops R v x hR hdet hdist => by
+      obtain ⟨δ, hδ, hb⟩ := h_defect n ops R v x hR hdet hdist
       refine ⟨δ, hδ, fun k => ?_⟩
       convert hb k using 4
       funext i
@@ -832,6 +854,7 @@ theorem constructive_su2_millennium_synthesis
       ((∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
           (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
           R.transpose * R = 1 → Matrix.det R = 1 →
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           ∃ δ : ℕ → ℝ, Filter.Tendsto δ Filter.atTop (nhds 0) ∧
             ∀ k, ‖S_lat k n
                 (fun i => match ops i with
@@ -842,6 +865,7 @@ theorem constructive_su2_millennium_synthesis
         ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
           (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
           R.transpose * R = 1 → Matrix.det R = 1 →
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lim n
             (fun i => match ops i with
               | .localCurv P => .localCurv (Curv.transform R P)
@@ -853,6 +877,7 @@ theorem constructive_su2_millennium_synthesis
           (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
           (c : Fin m → ℂ),
           (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+          (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
           0 ≤ (∑ r : Fin m, ∑ s : Fin m,
             starRingEnd ℂ (c r) * (c s) *
               S_lat k (deg r + deg s)
@@ -863,6 +888,7 @@ theorem constructive_su2_millennium_synthesis
           (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
           (c : Fin m → ℂ),
           (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+          (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
           0 ≤ (∑ r : Fin m, ∑ s : Fin m,
             starRingEnd ℂ (c r) * (c s) *
               S_lim (deg r + deg s)
@@ -870,9 +896,11 @@ theorem constructive_su2_millennium_synthesis
                 (safeReflectConcatMixed (X r) (X s))).re) ∧
       ((∀ k (n : ℕ) (σ : Equiv.Perm (Fin n))
           (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lat k n (ops ∘ σ) (x ∘ σ) = S_lat k n ops x) →
         ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
           (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lim n (ops ∘ σ) (x ∘ σ) = S_lim n ops x) ∧
       (∀ (m_phys : ℝ),
         (∀ (n m : ℕ)
@@ -883,6 +911,8 @@ theorem constructive_su2_millennium_synthesis
           (a : EuclideanSpace4),
           (∀ i : Fin n, 0 < toCoords (X i) 0) →
           (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+          (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+          (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
           0 ≤ toCoords a 0 → ‖a‖ = 1 →
           ∃ C_fg : ℝ, 0 ≤ C_fg ∧
             ∀ (k : ℕ) (scale : ℝ), 0 ≤ scale →
@@ -900,6 +930,8 @@ theorem constructive_su2_millennium_synthesis
           (a : EuclideanSpace4),
           (∀ i : Fin n, 0 < toCoords (X i) 0) →
           (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+          (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+          (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
           0 ≤ toCoords a 0 → ‖a‖ = 1 →
           ∃ C_fg : ℝ, 0 ≤ C_fg ∧
             ∀ (scale : ℝ), 0 ≤ scale →
@@ -1080,6 +1112,8 @@ noncomputable def su3_constructive_witness_of_3pillars
         YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
       (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
       DisjointSupports f →
+      MeasureTheory.Integrable (fun x : Fin n → EuclideanSpace4 =>
+        (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * S_lim n ops x) ∧
       S_smeared n ops f =
         ∫ x : Fin n → EuclideanSpace4,
           (∏ i : Fin n, (f i : EuclideanSpace4 → ℂ) (x i)) * S_lim n ops x)
@@ -1097,11 +1131,26 @@ noncomputable def su3_constructive_witness_of_3pillars
              (α ^ n) * ((Nat.factorial n : ℝ) ^ β) *
              ∏ i : Fin n, schwartzFullSeminorm s (f i)))
     (h0 : ∀ k ops x, S_lat k 0 ops x = 1)
+    (h_local_one : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
+        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
+      (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+      (∀ i : Fin n, x0 ≠ x i) →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+      S_lim (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) = S_lim n ops x)
+    (h_smeared_local_one : ∀ (n : ℕ)
+      (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
+        YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
+      (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      DisjointSupports (Fin.cons f0 f) →
+      S_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+        (∫ x : EuclideanSpace4, f0 x) * S_smeared n ops f)
     (h_defect : ∀ (n : ℕ)
       (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
         YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
       R.transpose * R = 1 → Matrix.det R = 1 →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       ∃ δ : ℕ → ℝ, Filter.Tendsto δ Filter.atTop (nhds 0) ∧
         ∀ k, ‖S_lat k n
             (fun i => match ops i with
@@ -1116,6 +1165,7 @@ noncomputable def su3_constructive_witness_of_3pillars
       (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
       (c : Fin m → ℂ),
       (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+      (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
       0 ≤ (∑ r : Fin m, ∑ s : Fin m,
         starRingEnd ℂ (c r) * (c s) *
           S_lat k (deg r + deg s)
@@ -1125,6 +1175,7 @@ noncomputable def su3_constructive_witness_of_3pillars
       (ops : Fin n → ObservableLabel (Matrix.specialUnitaryGroup (Fin 3) ℂ)
         YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra)
       (x : Fin n → EuclideanSpace4),
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       S_lat k n (ops ∘ σ) (x ∘ σ) = S_lat k n ops x)
     (m_phys : ℝ) (hm_phys : 0 < m_phys)
     (h_os4 : ∀ (n m : ℕ)
@@ -1135,6 +1186,8 @@ noncomputable def su3_constructive_witness_of_3pillars
       (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4) (a : EuclideanSpace4),
       (∀ i : Fin n, 0 < toCoords (X i) 0) →
       (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+      (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+      (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
       0 ≤ toCoords a 0 → ‖a‖ = 1 →
       ∃ C_fg : ℝ, 0 ≤ C_fg ∧
         ∀ (k : ℕ) (scale : ℝ), 0 ≤ scale →
@@ -1150,6 +1203,7 @@ noncomputable def su3_constructive_witness_of_3pillars
       (i : Fin n) (c1 c2 : ℂ)
       (P1 P2 : YangMills.CurvatureJetConstructive.su3CurvaturePolynomialAlgebra.Poly)
       (x : Fin n → EuclideanSpace4),
+      (∀ j k : Fin n, j ≠ k → x j ≠ x k) →
       S_lim n (Function.update ops i (.localCurv (c1 • P1 + c2 • P2))) x =
         c1 * S_lim n (Function.update ops i (.localCurv P1)) x +
         c2 * S_lim n (Function.update ops i (.localCurv P2)) x)
@@ -1221,9 +1275,9 @@ noncomputable def su3_constructive_witness_of_3pillars
     ConstructiveContinuumSU3Witness :=
   let os := YangMills.OsterwalderSchrader.os_of_haar_continuum_limit
     S_lat S_lim h_lim S_smeared h_smeared_linear h_smeared_compat
-    C_temp hC_temp r_fac hr_fac h_temp h_smeared_os0 h0
-    (fun n ops R v x hR hdet => by
-      obtain ⟨δ, hδ, hb⟩ := h_defect n ops R v x hR hdet
+    C_temp hC_temp r_fac hr_fac h_temp h_smeared_os0 h0 h_local_one h_smeared_local_one
+    (fun n ops R v x hR hdet hdist => by
+      obtain ⟨δ, hδ, hb⟩ := h_defect n ops R v x hR hdet hdist
       refine ⟨δ, hδ, fun k => ?_⟩
       convert hb k using 4
       funext i
@@ -1603,6 +1657,7 @@ theorem constructive_su3_millennium_synthesis
       ((∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
           (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
           R.transpose * R = 1 → Matrix.det R = 1 →
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           ∃ δ : ℕ → ℝ, Filter.Tendsto δ Filter.atTop (nhds 0) ∧
             ∀ k, ‖S_lat k n
                 (fun i => match ops i with
@@ -1613,6 +1668,7 @@ theorem constructive_su3_millennium_synthesis
         ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
           (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
           R.transpose * R = 1 → Matrix.det R = 1 →
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lim n
             (fun i => match ops i with
               | .localCurv P => .localCurv (Curv.transform R P)
@@ -1624,6 +1680,7 @@ theorem constructive_su3_millennium_synthesis
           (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
           (c : Fin m → ℂ),
           (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+          (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
           0 ≤ (∑ r : Fin m, ∑ s : Fin m,
             starRingEnd ℂ (c r) * (c s) *
               S_lat k (deg r + deg s)
@@ -1634,6 +1691,7 @@ theorem constructive_su3_millennium_synthesis
           (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
           (c : Fin m → ℂ),
           (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+          (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
           0 ≤ (∑ r : Fin m, ∑ s : Fin m,
             starRingEnd ℂ (c r) * (c s) *
               S_lim (deg r + deg s)
@@ -1641,9 +1699,11 @@ theorem constructive_su3_millennium_synthesis
                 (safeReflectConcatMixed (X r) (X s))).re) ∧
       ((∀ k (n : ℕ) (σ : Equiv.Perm (Fin n))
           (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lat k n (ops ∘ σ) (x ∘ σ) = S_lat k n ops x) →
         ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
           (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+          (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
           S_lim n (ops ∘ σ) (x ∘ σ) = S_lim n ops x) ∧
       (∀ (m_phys : ℝ),
         (∀ (n m : ℕ)
@@ -1654,6 +1714,8 @@ theorem constructive_su3_millennium_synthesis
           (a : EuclideanSpace4),
           (∀ i : Fin n, 0 < toCoords (X i) 0) →
           (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+          (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+          (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
           0 ≤ toCoords a 0 → ‖a‖ = 1 →
           ∃ C_fg : ℝ, 0 ≤ C_fg ∧
             ∀ (k : ℕ) (scale : ℝ), 0 ≤ scale →
@@ -1671,6 +1733,8 @@ theorem constructive_su3_millennium_synthesis
           (a : EuclideanSpace4),
           (∀ i : Fin n, 0 < toCoords (X i) 0) →
           (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+          (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+          (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
           0 ≤ toCoords a 0 → ‖a‖ = 1 →
           ∃ C_fg : ℝ, 0 ≤ C_fg ∧
             ∀ (scale : ℝ), 0 ≤ scale →

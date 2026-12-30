@@ -891,9 +891,9 @@ abbrev yang_mills_su2_mass_gap.{u_H} :=
 abbrev yang_mills_su3_mass_gap.{u_H} :=
   @YangMills.YangMillsSU3MassGap.{u_H}
 
-/-- Derivation of Canonical Specialization to SU(N) from Universal Existence. -/
-abbrev yang_mills_sun_mass_gap_of_universal :=
-  @YangMills.yang_mills_sun_mass_gap_of_universal
+/-- Weak specialization of universal existence to SU(N) (without `Curv.casimir_adjoint = N`). -/
+abbrev yang_mills_sun_mass_gap_weak_of_universal :=
+  @YangMills.yang_mills_sun_mass_gap_weak_of_universal
 
 /-! ============================================================================
     PART IX: THE FOUR CONCEPTUAL REFRAMINGS OF 4D YANG-MILLS THEORY

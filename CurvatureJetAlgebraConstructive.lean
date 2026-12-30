@@ -3539,6 +3539,7 @@ noncomputable def buildCurvaturePolynomialAlgebra [CompactSimpleLieGroup G] :
       exact Finset.sum_congr rfl fun β _ => by rw [h_smul, h_tr α β])
   stress_energy_def := fun μ ν => Subtype.ext rfl
   dim_gauge := Module.finrank ℝ L.Lie
+  dim_gauge_eq := rfl
   uv_two_point_coeff := fun P =>
     (48 * (Module.finrank ℝ L.Lie : ℝ) / (Real.pi ^ 4)) *
       (polyNormSq P.1 / polyNormSq (trFSqAmb L))

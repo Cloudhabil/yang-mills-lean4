@@ -770,6 +770,9 @@ theorem sesqOS_rot3
   have h_inv := os.os1_euclidean_invariance (f.deg + g.deg)
     (safeReflectConcatLabels f.ops g.ops) (embedSO3 R) 0
     (safeReflectConcatMixed f.X g.X) (embedSO3_orth hR) (by rw [embedSO3_det, hR.2])
+    (safeReflectConcatMixed_pairwise_ne f.h_pos g.h_pos
+      (strictlyTimeOrderedPos_pairwise_ne f.h_order)
+      (strictlyTimeOrderedPos_pairwise_ne g.h_order))
   have h_op :
       (fun k => match safeReflectConcatLabels f.ops g.ops k with
         | .localCurv P => .localCurv (Curv.transform (embedSO3 R) P)
@@ -1629,6 +1632,7 @@ theorem schwinger_safeReflectConcat_perm
     {n m : ℕ}
     (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
     (Y₁ : Fin n → EuclideanSpace4) (Y₂ : Fin m → EuclideanSpace4)
+    (hY₁ : NonCoincidentPosTime Y₁) (hY₂ : NonCoincidentPosTime Y₂)
     (σ₁ : Equiv.Perm (Fin n)) (σ₂ : Equiv.Perm (Fin m)) :
     os.schwinger (n + m)
       (safeReflectConcatLabels (fun i => .localCurv (ops₁ (σ₁ i))) (fun j => .localCurv (ops₂ (σ₂ j))))
@@ -1662,7 +1666,8 @@ theorem schwinger_safeReflectConcat_perm
       simp only [dite_eq_right h, Fin.val_natAdd, dite_eq_right hk,
         Nat.add_sub_cancel_left, Fin.eta]
   rw [← h_ops, ← h_pts]
-  exact (os.os3_permutation_symmetry (n + m) τ _ _).symm
+  exact (os.os3_permutation_symmetry (n + m) τ _ _
+    (safeReflectConcatMixed_pairwise_ne hY₁.1 hY₂.1 hY₁.2 hY₂.2)).symm
 
 theorem sesqOSHermPair_perm
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
@@ -1670,6 +1675,7 @@ theorem sesqOSHermPair_perm
     (os : OsterwalderSchraderYangMills G Curv)
     {n m : ℕ} (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
     (Y₁ : Fin n → EuclideanSpace4) (Y₂ : Fin m → EuclideanSpace4)
+    (hY₁ : NonCoincidentPosTime Y₁) (hY₂ : NonCoincidentPosTime Y₂)
     (σ₁ : Equiv.Perm (Fin n)) (σ₂ : Equiv.Perm (Fin m)) :
     sesqOSHermPair os (ops₁ ∘ σ₁) (ops₂ ∘ σ₂) Y₁ Y₂ =
       sesqOSHermPair os ops₁ ops₂ (Y₁ ∘ σ₁.symm) (Y₂ ∘ σ₂.symm) := by
@@ -1680,8 +1686,8 @@ theorem sesqOSHermPair_perm
     starRingEnd ℂ (os.schwinger (m + n)
       (safeReflectConcatLabels (fun j => .localCurv (ops₂ (σ₂ j))) (fun i => .localCurv (ops₁ (σ₁ i))))
       (safeReflectConcatMixed Y₂ Y₁))) = _
-  rw [schwinger_safeReflectConcat_perm os ops₁ ops₂ Y₁ Y₂ σ₁ σ₂,
-      schwinger_safeReflectConcat_perm os ops₂ ops₁ Y₂ Y₁ σ₂ σ₁]
+  rw [schwinger_safeReflectConcat_perm os ops₁ ops₂ Y₁ Y₂ hY₁ hY₂ σ₁ σ₂,
+      schwinger_safeReflectConcat_perm os ops₂ ops₁ Y₂ Y₁ hY₂ hY₁ σ₂ σ₁]
 
 theorem inner_gnsLocalSingleState_eq
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
@@ -1712,7 +1718,10 @@ theorem inner_gnsLocalSingleState_perm
     inner ℂ (gnsLocalSingleState os n (ops₁ ∘ σ₁) Y₁ hY₁)
       (gnsLocalSingleState os m (ops₂ ∘ σ₂) Y₂ hY₂) =
       sesqOSHermPair os ops₁ ops₂ (Y₁ ∘ σ₁.symm) (Y₂ ∘ σ₂.symm) := by
-  rw [inner_gnsLocalSingleState_eq, sesqOSHermPair_perm]
+  rw [inner_gnsLocalSingleState_eq,
+    sesqOSHermPair_perm os ops₁ ops₂ Y₁ Y₂
+      ⟨hY₁.1, strictlyTimeOrderedPos_pairwise_ne hY₁⟩
+      ⟨hY₂.1, strictlyTimeOrderedPos_pairwise_ne hY₂⟩]
 
 private theorem sesqOSHermPair_continuousWithinAt
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
@@ -2128,7 +2137,9 @@ theorem gnsLocalNonCoincState_perm
     gnsLocalNonCoincState os n ops X hX := by
   refine gnsLocalHilbert_ext_single os fun m ops₂ Y hY => ?_
   rw [inner_gnsLocalNonCoincState_single, inner_gnsLocalNonCoincState_single]
-  have h := sesqOSHermPair_perm os ops ops₂ (X ∘ σ) Y σ 1
+  have h := sesqOSHermPair_perm os ops ops₂ (X ∘ σ) Y
+    ⟨fun i => hX.1 (σ i), fun i j hij heq => hX.2 (σ i) (σ j) (fun h => hij (σ.injective h)) heq⟩
+    ⟨hY.1, strictlyTimeOrderedPos_pairwise_ne hY⟩ σ 1
   have h_cancel : (X ∘ σ) ∘ σ.symm = X := by ext i; simp
   have h_cancel2 : Y ∘ (1 : Equiv.Perm (Fin m)).symm = Y := rfl
   simpa [h_cancel, h_cancel2] using h
@@ -2182,6 +2193,8 @@ theorem gnsLocalNonCoincState_update_linear
       Curv.conj_add, Curv.conj_smul, Curv.conj_smul]
     exact os.schwinger_local_linear (n + m) base₁ k₁ (starRingEnd ℂ c₁) (starRingEnd ℂ c₂)
       (Curv.conj P₁) (Curv.conj P₂) (safeReflectConcatMixed X Y)
+      (safeReflectConcatMixed_pairwise_ne hX.1 hY.1 hX.2
+        (strictlyTimeOrderedPos_pairwise_ne hY))
   -- Term 2: right slot `k₂ = m + i`
   let k₂ : Fin (m + n) := ⟨m + i.val, by omega⟩
   let base₂ : Fin (m + n) → ObservableLabel G Curv :=
@@ -2211,6 +2224,8 @@ theorem gnsLocalNonCoincState_update_linear
           (fun j => .localCurv (Function.update ops i P₂ j))) (safeReflectConcatMixed Y X) := by
     rw [h_upd₂ (c₁ • P₁ + c₂ • P₂), h_upd₂ P₁, h_upd₂ P₂]
     exact os.schwinger_local_linear (m + n) base₂ k₂ c₁ c₂ P₁ P₂ (safeReflectConcatMixed Y X)
+      (safeReflectConcatMixed_pairwise_ne hY.1 hX.1
+        (strictlyTimeOrderedPos_pairwise_ne hY) hX.2)
   rw [h_t1, h_t2, map_add, map_mul, map_mul]
   ring
 
@@ -2287,7 +2302,8 @@ private theorem schwinger_timeShift_eq
     {Curv : CurvaturePolynomialAlgebra G}
     (os : OsterwalderSchraderYangMills G Curv)
     (t : ℝ) {n m : ℕ} (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
-    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4) :
+    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4)
+    (hX : NonCoincidentPosTime (euclideanShift t 0 X)) (hY : NonCoincidentPosTime Y) :
     os.schwinger (n + m)
       (safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)))
       (safeReflectConcatMixed X (euclideanShift t 0 Y)) =
@@ -2298,6 +2314,7 @@ private theorem schwinger_timeShift_eq
     (safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)))
     1 (vec4 t 0 0 0) (safeReflectConcatMixed (euclideanShift t 0 X) Y)
     (by simp) Matrix.det_one
+    (safeReflectConcatMixed_pairwise_ne hX.1 hY.1 hX.2 hY.2)
   have h_op :
       (fun k => match safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)) k with
         | .localCurv P => .localCurv (Curv.transform 1 P)
@@ -2358,15 +2375,45 @@ theorem gnsLocalSemigroup_apply_nonCoinc
   erw [inner_gnsLocalNonCoincState_single, inner_gnsLocalNonCoincState_single]
   exact sesqOSHermPair_euclid_eq os ops ops ops₂ ops₂ X (euclideanShift t 0 X)
     (euclideanShift t 0 Y) Y
-    (schwinger_timeShift_eq os t ops ops₂ X Y)
-    (schwinger_timeShift_eq os t ops₂ ops Y X).symm
+    (schwinger_timeShift_eq os t ops ops₂ X Y
+      ⟨fun i => by change 0 < toCoords (X i) 0 + t; linarith [hX.1 i],
+       fun i j hij heq => hX.2 i j hij (by
+         apply (WithLp.equiv 2 (Fin 4 → ℝ)).injective; funext μ
+         have hμ := congrArg (fun v => toCoords v μ) heq
+         fin_cases μ
+         · change (X i).ofLp 0 = (X j).ofLp 0
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (X i).ofLp 1 = (X j).ofLp 1
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (X i).ofLp 2 = (X j).ofLp 2
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (X i).ofLp 3 = (X j).ofLp 3
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ)⟩
+      ⟨hY.1, strictlyTimeOrderedPos_pairwise_ne hY⟩)
+    (schwinger_timeShift_eq os t ops₂ ops Y X
+      ⟨fun j => by change 0 < toCoords (Y j) 0 + t; linarith [hY.1 j],
+       fun i j hij heq => strictlyTimeOrderedPos_pairwise_ne hY i j hij (by
+         apply (WithLp.equiv 2 (Fin 4 → ℝ)).injective; funext μ
+         have hμ := congrArg (fun v => toCoords v μ) heq
+         fin_cases μ
+         · change (Y i).ofLp 0 = (Y j).ofLp 0
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (Y i).ofLp 1 = (Y j).ofLp 1
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (Y i).ofLp 2 = (Y j).ofLp 2
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ
+         · change (Y i).ofLp 3 = (Y j).ofLp 3
+           simp only [euclideanShift, vec4, ofCoords, toCoords] at hμ; exact add_right_cancel hμ)⟩
+      hX).symm
 
 private theorem schwinger_spatialShift_eq
     {G : Type*} [TopologicalSpace G] [Group G] [CompactSimpleLieGroup G]
     {Curv : CurvaturePolynomialAlgebra G}
     (os : OsterwalderSchraderYangMills G Curv)
     (a : Fin 3 → ℝ) {n m : ℕ} (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
-    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4) :
+    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4)
+    (hX : NonCoincidentPosTime (fun i => X i + Track3Spatial.spatialVec a))
+    (hY : NonCoincidentPosTime Y) :
     os.schwinger (n + m)
       (safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)))
       (safeReflectConcatMixed X (fun j => Y j + Track3Spatial.spatialVec (-a))) =
@@ -2377,6 +2424,7 @@ private theorem schwinger_spatialShift_eq
     (safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)))
     1 (Track3Spatial.spatialVec (-a)) (safeReflectConcatMixed (fun i => X i + Track3Spatial.spatialVec a) Y)
     (by simp) Matrix.det_one
+    (safeReflectConcatMixed_pairwise_ne hX.1 hY.1 hX.2 hY.2)
   have h_op :
       (fun k => match safeReflectConcatLabels (fun i => .localCurv (ops₁ i)) (fun j => .localCurv (ops₂ j)) k with
         | .localCurv P => .localCurv (Curv.transform 1 P)
@@ -2415,7 +2463,10 @@ theorem gnsLocalSpatialTrans_apply_nonCoinc
   erw [inner_gnsLocalNonCoincState_single, inner_gnsLocalNonCoincState_single]
   refine sesqOSHermPair_euclid_eq os ops ops ops₂ ops₂ X (fun i => X i + Track3Spatial.spatialVec a)
     (fun j => Y j + Track3Spatial.spatialVec (-a)) Y
-    (schwinger_spatialShift_eq os a ops ops₂ X Y) ?_
+    (schwinger_spatialShift_eq os a ops ops₂ X Y
+      ⟨fun i => by change 0 < toCoords (X i) 0 + 0; rw [add_zero]; exact hX.1 i,
+       fun i j hij heq => hX.2 i j hij (add_right_cancel heq)⟩
+      ⟨hY.1, strictlyTimeOrderedPos_pairwise_ne hY⟩) ?_
   have h_invY : (fun j => (Y j + Track3Spatial.spatialVec (-a)) + Track3Spatial.spatialVec a) = Y := by
     funext j; apply (WithLp.equiv 2 (Fin 4 → ℝ)).injective; funext μ
     fin_cases μ <;> simp [Track3Spatial.spatialVec, vec4, ofCoords, toCoords]
@@ -2425,6 +2476,9 @@ theorem gnsLocalSpatialTrans_apply_nonCoinc
   have h3 := schwinger_spatialShift_eq os a ops₂ ops
     (fun j => Y j + Track3Spatial.spatialVec (-a))
     (fun i => X i + Track3Spatial.spatialVec a)
+    (by rw [h_invY]; exact ⟨hY.1, strictlyTimeOrderedPos_pairwise_ne hY⟩)
+    ⟨fun i => by change 0 < toCoords (X i) 0 + 0; rw [add_zero]; exact hX.1 i,
+     fun i j hij heq => hX.2 i j hij (add_right_cancel heq)⟩
   rw [h_invX, h_invY] at h3
   exact h3
 
@@ -2434,7 +2488,9 @@ private theorem schwinger_rot3_eq
     (os : OsterwalderSchraderYangMills G Curv)
     {R : Matrix (Fin 3) (Fin 3) ℝ} (hR : IsSO3 R)
     {n m : ℕ} (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
-    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4) :
+    (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4)
+    (hX : NonCoincidentPosTime (fun i => euclideanTransform (embedSO3 R) 0 (X i)))
+    (hY : NonCoincidentPosTime Y) :
     os.schwinger (n + m)
       (safeReflectConcatLabels (fun i => .localCurv (ops₁ i))
         (fun j => .localCurv (Curv.transform (embedSO3 R.transpose) (ops₂ j))))
@@ -2451,6 +2507,7 @@ private theorem schwinger_rot3_eq
     (embedSO3 R.transpose) 0
     (safeReflectConcatMixed (fun i => euclideanTransform (embedSO3 R) 0 (X i)) Y)
     (embedSO3_orth hRt) (by rw [embedSO3_det, hRt.2])
+    (safeReflectConcatMixed_pairwise_ne hX.1 hY.1 hX.2 hY.2)
   have h_op :
       (fun k => match safeReflectConcatLabels
           (fun i => .localCurv (Curv.transform (embedSO3 R) (ops₁ i)))
@@ -2506,8 +2563,30 @@ theorem gnsLocalRot3_apply_nonCoinc
     (fun j => Curv.transform (embedSO3 R.transpose) (ops₂ j)) ops₂
     X (fun i => euclideanTransform (embedSO3 R) 0 (X i))
     (fun j => euclideanTransform (embedSO3 R.transpose) 0 (Y j)) Y
-    (schwinger_rot3_eq os hR ops ops₂ X Y) ?_
+    (schwinger_rot3_eq os hR ops ops₂ X Y
+      ⟨fun i => by rw [euclideanTransform_embedSO3_time]; exact hX.1 i,
+       fun i j hij heq => hX.2 i j hij (by
+         have h := congrArg (fun v => (embedSO3 R).transpose.mulVec (toCoords v)) heq
+         dsimp only at h
+         rw [euclideanTransform_zero_eq_ofCoords, euclideanTransform_zero_eq_ofCoords] at h
+         change (embedSO3 R).transpose.mulVec ((embedSO3 R).mulVec (toCoords (X i))) =
+           (embedSO3 R).transpose.mulVec ((embedSO3 R).mulVec (toCoords (X j))) at h
+         rw [Matrix.mulVec_mulVec, Matrix.mulVec_mulVec, embedSO3_orth hR,
+           Matrix.one_mulVec, Matrix.one_mulVec] at h
+         exact (WithLp.equiv 2 (Fin 4 → ℝ)).injective h)⟩
+      ⟨hY.1, strictlyTimeOrderedPos_pairwise_ne hY⟩) ?_
   have h2 := schwinger_rot3_eq os (isSO3_transpose hR) ops₂ ops Y X
+    ⟨fun j => by rw [euclideanTransform_embedSO3_time]; exact hY.1 j,
+     fun i j hij heq => strictlyTimeOrderedPos_pairwise_ne hY i j hij (by
+       have h := congrArg (fun v => (embedSO3 R.transpose).transpose.mulVec (toCoords v)) heq
+       dsimp only at h
+       rw [euclideanTransform_zero_eq_ofCoords, euclideanTransform_zero_eq_ofCoords] at h
+       change (embedSO3 R.transpose).transpose.mulVec ((embedSO3 R.transpose).mulVec (toCoords (Y i))) =
+         (embedSO3 R.transpose).transpose.mulVec ((embedSO3 R.transpose).mulVec (toCoords (Y j))) at h
+       rw [Matrix.mulVec_mulVec, Matrix.mulVec_mulVec, embedSO3_orth (isSO3_transpose hR),
+         Matrix.one_mulVec, Matrix.one_mulVec] at h
+       exact (WithLp.equiv 2 (Fin 4 → ℝ)).injective h)⟩
+    hX
   simpa only [Matrix.transpose_transpose] using h2.symm
 
 /-! ============================================================================
@@ -2687,7 +2766,9 @@ private theorem schwinger_euclidRot_shift
     {u : Fin 3 → ℝ} (hu : IsUnitVec3 u)
     {n m : ℕ} (ops₁ : Fin n → Curv.Poly) (ops₂ : Fin m → Curv.Poly)
     (X : Fin n → EuclideanSpace4) (Y : Fin m → EuclideanSpace4)
-    (s₁ s₂ t₁ t₂ : ℝ) (hsum : s₁ + s₂ = t₁ + t₂) :
+    (s₁ s₂ t₁ t₂ : ℝ) (hsum : s₁ + s₂ = t₁ + t₂)
+    (hXs : NonCoincidentPosTime (fun i => euclideanTransform (euclidRot u s₁) 0 (X i)))
+    (hYs : NonCoincidentPosTime (fun j => euclideanTransform (euclidRot u s₂) 0 (Y j))) :
     os.schwinger (n + m)
       (safeReflectConcatLabels
         (fun i => .localCurv (Curv.transform (euclidRot u s₁) (ops₁ i)))
@@ -2712,6 +2793,7 @@ private theorem schwinger_euclidRot_shift
       (fun i => euclideanTransform (euclidRot u s₁) 0 (X i))
       (fun j => euclideanTransform (euclidRot u s₂) 0 (Y j)))
     (euclidRot_orth hu (-δ)) (euclidRot_det hu (-δ))
+    (safeReflectConcatMixed_pairwise_ne hXs.1 hYs.1 hXs.2 hYs.2)
   have h_op :
       (fun k => match safeReflectConcatLabels
           (fun i => .localCurv (Curv.transform (euclidRot u s₁) (ops₁ i)))
@@ -2781,8 +2863,12 @@ theorem inner_coneRotRaw_eq
   rw [inner_gnsLocalNonCoincState_eq', inner_gnsLocalNonCoincState_eq']
   dsimp [coneTestDataRot]
   exact sesqOSHermPair_euclid_eq os _ _ _ _ _ _ _ _
-    (schwinger_euclidRot_shift os hu df.ops dg.ops df.X dg.X s₁ s₂ t₁ t₂ hsum)
-    (schwinger_euclidRot_shift os hu dg.ops df.ops dg.X df.X s₂ s₁ t₂ t₁ (by linarith))
+    (schwinger_euclidRot_shift os hu df.ops dg.ops df.X dg.X s₁ s₂ t₁ t₂ hsum
+      (coneTestDataRot hu hs10 hs1θ hθpi df).hCone.1
+      (coneTestDataRot hu hs20 hs2θ hθpi dg).hCone.1)
+    (schwinger_euclidRot_shift os hu dg.ops df.ops dg.X df.X s₂ s₁ t₂ t₁ (by linarith)
+      (coneTestDataRot hu hs20 hs2θ hθpi dg).hCone.1
+      (coneTestDataRot hu hs10 hs1θ hθpi df).hCone.1)
 
 /-- **Exact symmetry of `coneRotRaw`** (immediate corollary of `inner_coneRotRaw_eq`). -/
 theorem coneRotRaw_symm

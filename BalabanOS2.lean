@@ -1102,6 +1102,7 @@ structure OS2MixedConfigurationBundle (G : Type*) [TopologicalSpace G] [Group G]
   ops : (r : Fin m) → Fin (deg r) → ObservableLabel G Curv
   X : (r : Fin m) → Fin (deg r) → EuclideanSpace4
   h_pos_time : ∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0
+  h_distinct : ∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j
 
 /-- Evaluates the mixed-degree Schwinger reflection matrix element:
     M_{r, s} = S_{deg r + deg s}(safeReflectConcatLabels ops_r ops_s, safeReflectConcatMixed X_r X_s). -/
@@ -1134,6 +1135,7 @@ theorem reflection_diagonal_nonneg {G : Type*} [TopologicalSpace G] [Group G]
     (fun _ => B.X r)
     (fun _ => (1 : ℂ))
     (fun _ i => B.h_pos_time r i)
+    (fun _ i j hij => B.h_distinct r i j hij)
   have h_univ : (Finset.univ : Finset (Fin 1)) = {0} := rfl
   simp only [h_univ, Finset.sum_singleton, map_one, one_mul] at h_e2
   exact h_e2
@@ -1481,9 +1483,21 @@ theorem os2_discharges_hypothesis_c3
     (m_gap : ℝ) (hm : 0 < m_gap)
     (h_c2 : HypothesisC2_UniformLatticeGap G lat m_gap)
     (H : ConstructiveSchwingerHierarchy G Curv)
+    (h_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+      (∀ i : Fin n, x0 ≠ x i) →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+      H.schwinger (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) =
+        H.schwinger n ops x)
+    (h_smeared_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      DisjointSupports (Fin.cons f0 f) →
+      H.schwinger_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+        (∫ x : EuclideanSpace4, f0 x) * H.schwinger_smeared n ops f)
     (h_os1 : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
       R.transpose * R = 1 → Matrix.det R = 1 →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n
         (fun i => match ops i with
           | .localCurv P => .localCurv (Curv.transform R P)
@@ -1495,6 +1509,7 @@ theorem os2_discharges_hypothesis_c3
       (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
       (c : Fin m → ℂ),
       (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+      (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
       0 ≤ (∑ r : Fin m, ∑ s : Fin m,
         starRingEnd ℂ (c r) * (c s) *
           H.schwinger (deg r + deg s)
@@ -1502,6 +1517,7 @@ theorem os2_discharges_hypothesis_c3
             (safeReflectConcatMixed (X r) (X s))).re)
     (h_os3 : ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
       (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n (ops ∘ σ) (x ∘ σ) = H.schwinger n ops x)
     (m_rate : ℝ) (h_dominates : m_gap ≤ m_rate)
     (h_os4 : ∀ (n m : ℕ)
@@ -1512,6 +1528,8 @@ theorem os2_discharges_hypothesis_c3
       (a : EuclideanSpace4),
       (∀ i : Fin n, 0 < toCoords (X i) 0) →
       (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+      (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+      (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
       0 ≤ toCoords a 0 → ‖a‖ = 1 →
       ∃ C : ℝ, 0 ≤ C ∧
         ∀ (scale : ℝ), 0 ≤ scale →
@@ -1546,7 +1564,7 @@ theorem os2_discharges_hypothesis_c3
     ∃ (os : OsterwalderSchraderYangMills G Curv), m_gap ≤ os.mass_rate :=
   constructive_c3_discharge_from_balaban_hierarchy
     Curv lat lambda_ym h_rg m_gap hm h_c2
-    H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
+    H h_local_one h_smeared_local_one h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-- Theorem (Constructive Discharge of Hypothesis C3 across all Scales):
     Discharges `HypothesisC3_ContinuumLimitPreservesGap` using the multiscale hierarchy. -/
@@ -1556,9 +1574,21 @@ theorem os2_discharges_c3_of_hierarchy
     (lat : WilsonLatticeYangMills G Curv)
     (lambda_ym : ℝ)
     (H : ConstructiveSchwingerHierarchy G Curv)
+    (h_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (x0 : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
+      (∀ i : Fin n, x0 ≠ x i) →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
+      H.schwinger (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons x0 x) =
+        H.schwinger n ops x)
+    (h_smeared_local_one : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
+      (f0 : SchwartzMap EuclideanSpace4 ℂ) (f : Fin n → SchwartzMap EuclideanSpace4 ℂ),
+      DisjointSupports (Fin.cons f0 f) →
+      H.schwinger_smeared (n + 1) (Fin.cons (.localCurv 1) ops) (Fin.cons f0 f) =
+        (∫ x : EuclideanSpace4, f0 x) * H.schwinger_smeared n ops f)
     (h_os1 : ∀ (n : ℕ) (ops : Fin n → ObservableLabel G Curv)
       (R : Matrix (Fin 4) (Fin 4) ℝ) (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4),
       R.transpose * R = 1 → Matrix.det R = 1 →
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n
         (fun i => match ops i with
           | .localCurv P => .localCurv (Curv.transform R P)
@@ -1570,6 +1600,7 @@ theorem os2_discharges_c3_of_hierarchy
       (X : (r : Fin m) → Fin (deg r) → EuclideanSpace4)
       (c : Fin m → ℂ),
       (∀ (r : Fin m) (i : Fin (deg r)), 0 < toCoords (X r i) 0) →
+      (∀ (r : Fin m) (i j : Fin (deg r)), i ≠ j → X r i ≠ X r j) →
       0 ≤ (∑ r : Fin m, ∑ s : Fin m,
         starRingEnd ℂ (c r) * (c s) *
           H.schwinger (deg r + deg s)
@@ -1577,6 +1608,7 @@ theorem os2_discharges_c3_of_hierarchy
             (safeReflectConcatMixed (X r) (X s))).re)
     (h_os3 : ∀ (n : ℕ) (σ : Equiv.Perm (Fin n))
       (ops : Fin n → ObservableLabel G Curv) (x : Fin n → EuclideanSpace4),
+      (∀ i j : Fin n, i ≠ j → x i ≠ x j) →
       H.schwinger n (ops ∘ σ) (x ∘ σ) = H.schwinger n ops x)
     (m_rate : ℝ)
     (h_dominates : ∀ (m_gap : ℝ), HypothesisC2_UniformLatticeGap G lat m_gap → m_gap ≤ m_rate)
@@ -1588,6 +1620,8 @@ theorem os2_discharges_c3_of_hierarchy
       (a : EuclideanSpace4),
       (∀ i : Fin n, 0 < toCoords (X i) 0) →
       (∀ j : Fin m, 0 < toCoords (Y j) 0) →
+      (∀ i j : Fin n, i ≠ j → X i ≠ X j) →
+      (∀ i j : Fin m, i ≠ j → Y i ≠ Y j) →
       0 ≤ toCoords a 0 → ‖a‖ = 1 →
       ∃ C : ℝ, 0 ≤ C ∧
         ∀ (scale : ℝ), 0 ≤ scale →
@@ -1621,7 +1655,7 @@ theorem os2_discharges_c3_of_hierarchy
         (nhds (c_P / (‖x‖ ^ (2 * d))))) :
     HypothesisC3_ContinuumLimitPreservesGap G Curv lat lambda_ym :=
   constructive_discharges_c3_of_hierarchy
-    Curv lat lambda_ym H h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
+    Curv lat lambda_ym H h_local_one h_smeared_local_one h_os1 h_os2 h_os3 m_rate h_dominates h_os4 h_non_trivial h_cont h_af
 
 /-! ============================================================================
     SECTION 10: ANTI-DUMMY CERTIFICATION & KERNEL AXIOM AUDIT

@@ -263,6 +263,11 @@ private theorem sesqOS_shiftAny_eq
     (vec4 s₁ 0 0 0)
     (safeReflectConcatMixed (euclideanShift s₁ 0 f.X) (euclideanShift s₂ 0 f.X))
     (by simp) Matrix.det_one
+    (safeReflectConcatMixed_pairwise_ne
+      (shiftAnyPositiveTimeTestData s₁ f h1).h_pos
+      (shiftAnyPositiveTimeTestData s₂ f h2).h_pos
+      (strictlyTimeOrderedPos_pairwise_ne (shiftAnyPositiveTimeTestData s₁ f h1).h_order)
+      (strictlyTimeOrderedPos_pairwise_ne (shiftAnyPositiveTimeTestData s₂ f h2).h_order))
   have h_ops :
       (fun i => match safeReflectConcatLabels f.ops f.ops i with
         | .localCurv P => .localCurv (Curv.transform 1 P)
@@ -1866,6 +1871,7 @@ theorem exists_nonzero_ortho_of_asymptotic_freedom
       os.schwinger 1 ![op] ![x] = os.schwinger 1 ![op] ![y] := by
     intro op x y
     have h_inv := os.os1_euclidean_invariance 1 ![op] 1 (x - y) ![y] (by simp) Matrix.det_one
+      (fun i j hij => (hij (Subsingleton.elim i j)).elim)
     have h_op :
         (fun i => match (![op] : Fin 1 → ObservableLabel G Curv) i with
           | .localCurv Q => .localCurv (Curv.transform 1 Q)
@@ -2031,6 +2037,12 @@ theorem exists_nonzero_ortho_of_asymptotic_freedom
       1 (vec4 (-(s / 2)) 0 0 0)
       (safeReflectConcatMixed ![vec4 (s / 2) 0 0 0] ![vec4 (s / 2) 0 0 0])
       (by simp) Matrix.det_one
+      (safeReflectConcatMixed_pairwise_ne
+        (X := ![vec4 (s / 2) 0 0 0]) (Y := ![vec4 (s / 2) 0 0 0])
+        (fun i => by fin_cases i; change 0 < s / 2; linarith)
+        (fun i => by fin_cases i; change 0 < s / 2; linarith)
+        (fun i j hij => (hij (Subsingleton.elim i j)).elim)
+        (fun i j hij => (hij (Subsingleton.elim i j)).elim))
     have h_op :
         (fun i => match safeReflectConcatLabels ![opP] ![opP] i with
           | .localCurv Q => .localCurv (Curv.transform 1 Q)
@@ -2048,6 +2060,13 @@ theorem exists_nonzero_ortho_of_asymptotic_freedom
         os.schwinger 2 ![opP_conj, opP] ![s • e0, 0] := by
       have h_inv2 := os.os1_euclidean_invariance 2 ![opP_conj, opP] 1 (s • e0) ![-(s • e0), 0]
         (by simp) Matrix.det_one
+        (fun i j hij heq => by
+          have h0 := congrArg (fun p => toCoords p 0) heq
+          fin_cases i <;> fin_cases j
+          · exact (hij rfl).elim
+          · change -(s * 1) = 0 at h0; linarith
+          · change 0 = -(s * 1) at h0; linarith
+          · exact (hij rfl).elim)
       have h_op2 :
           (fun i => match (![opP_conj, opP] : Fin 2 → ObservableLabel G Curv) i with
             | .localCurv Q => .localCurv (Curv.transform 1 Q)
@@ -2071,6 +2090,13 @@ theorem exists_nonzero_ortho_of_asymptotic_freedom
         rw [Curv.tr_F_sq_self_conj]; exact h_tr_P
       have h_inv3 := os.os1_euclidean_invariance 2 ![opP_conj, opP] Rrot (s • e0) ![0, s • e0]
         hR_orth hR_det
+        (fun i j hij heq => by
+          have h0 := congrArg (fun p => toCoords p 0) heq
+          fin_cases i <;> fin_cases j
+          · exact (hij rfl).elim
+          · change 0 = s * 1 at h0; linarith
+          · change s * 1 = 0 at h0; linarith
+          · exact (hij rfl).elim)
       have h_op3 :
           (fun i => match (![opP_conj, opP] : Fin 2 → ObservableLabel G Curv) i with
             | .localCurv Q => .localCurv (Curv.transform Rrot Q)

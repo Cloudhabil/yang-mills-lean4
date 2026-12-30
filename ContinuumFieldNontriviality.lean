@@ -265,11 +265,12 @@ theorem schwinger_translate_scalar
     (h_scalar : ∀ i, match ops i with
       | .localCurv P => Curv.transform 1 P = P
       | .wilsonChar _ => True)
-    (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4) :
+    (v : EuclideanSpace4) (x : Fin n → EuclideanSpace4)
+    (h_distinct : ∀ i j : Fin n, i ≠ j → x i ≠ x j) :
     os.schwinger n ops (fun i => v + x i) = os.schwinger n ops x := by
   have hR1 : (1 : Matrix (Fin 4) (Fin 4) ℝ).transpose * 1 = 1 := by simp
   have hR2 : Matrix.det (1 : Matrix (Fin 4) (Fin 4) ℝ) = 1 := by simp
-  have h_eq := os.os1_euclidean_invariance n ops 1 v x hR1 hR2
+  have h_eq := os.os1_euclidean_invariance n ops 1 v x hR1 hR2 h_distinct
   have h_ops : (fun i => match ops i with
       | .localCurv P => ObservableLabel.localCurv (Curv.transform 1 P)
       | .wilsonChar chi => ObservableLabel.wilsonChar chi) = ops := by
@@ -294,16 +295,20 @@ theorem connectedS2_translate_scalar
     (os : OsterwalderSchraderYangMills G Curv)
     (P : Curv.Poly)
     (hP1 : Curv.transform 1 P = P) (hP1c : Curv.transform 1 (Curv.conj P) = Curv.conj P)
-    (v x y : EuclideanSpace4) :
+    (v x y : EuclideanSpace4) (hxy : x ≠ y) :
     connectedS2 os (.localCurv (Curv.conj P)) (.localCurv P) (v + x) (v + y) =
       connectedS2 os (.localCurv (Curv.conj P)) (.localCurv P) x y := by
   unfold connectedS2
   have h2 := schwinger_translate_scalar os ![.localCurv (Curv.conj P), .localCurv P]
     (fun i => by fin_cases i <;> [exact hP1c; exact hP1]) v ![x, y]
+    (fun i j hij => by
+      fin_cases i <;> fin_cases j <;> simp_all [hxy, hxy.symm])
   have h1a := schwinger_translate_scalar os ![.localCurv (Curv.conj P)]
     (fun i => by fin_cases i; exact hP1c) v ![x]
+    (fun i j hij => (hij (Subsingleton.elim i j)).elim)
   have h1b := schwinger_translate_scalar os ![.localCurv P]
     (fun i => by fin_cases i; exact hP1) v ![y]
+    (fun i j hij => (hij (Subsingleton.elim i j)).elim)
   have h_cfg2 : (fun i => v + ![x, y] i) = ![v + x, v + y] := by
     ext i; fin_cases i <;> rfl
   have h_cfg1a : (fun i => v + ![x] i) = ![v + x] := by ext i; fin_cases i; rfl
@@ -475,7 +480,13 @@ theorem connectedS2_uv_diverges_to_top
   -- Translate by -x_k: (-x_k) + timeReflect x_k = t_k • (-unitTimeVec), (-x_k) + x_k = 0
   have h_tr_eq : connectedS2 os (.localCurv (Curv.conj P)) (.localCurv P) (timeReflect x_k) x_k =
       connectedS2 os (.localCurv (Curv.conj P)) (.localCurv P) (t_k • (-unitTimeVec)) 0 := by
-    have h1 := connectedS2_translate_scalar os P hP1 hP1c (-x_k) (timeReflect x_k) x_k
+    have h_ne_xk : timeReflect x_k ≠ x_k := by
+      intro heq
+      have h0 := congrArg (fun p => toCoords p 0) heq
+      have hpos : 0 < toCoords x_k 0 := by
+        simp [x_k, unitTimeVec, vec4, ofCoords, toCoords]; linarith
+      simp [timeReflect, ofCoords, toCoords] at h0; linarith
+    have h1 := connectedS2_translate_scalar os P hP1 hP1c (-x_k) (timeReflect x_k) x_k h_ne_xk
     have h_lhs1 : -x_k + timeReflect x_k = t_k • (-unitTimeVec) := by
       have hx_vec : x_k = vec4 (t_k / 2) 0 0 0 := by
         ext i; fin_cases i <;> simp [x_k, unitTimeVec, vec4, ofCoords]
@@ -700,6 +711,7 @@ theorem off_diag_connectedS2_bounded_of_os0
       os.schwinger 1 ![.localCurv (Curv.conj P)] ![0] := by
     have h := schwinger_translate_scalar os ![.localCurv (Curv.conj P)]
       (fun i => by fin_cases i; exact hP1c) (timeReflect x_j) ![0]
+      (fun i j hij => (hij (Subsingleton.elim i j)).elim)
     have hcfg : (fun i => timeReflect x_j + ![0] i) = ![timeReflect x_j] := by
       ext i; fin_cases i; simp
     rwa [hcfg] at h
@@ -707,6 +719,7 @@ theorem off_diag_connectedS2_bounded_of_os0
       os.schwinger 1 ![.localCurv P] ![0] := by
     have h := schwinger_translate_scalar os ![.localCurv P]
       (fun i => by fin_cases i; exact hP1) x_k ![0]
+      (fun i j hij => (hij (Subsingleton.elim i j)).elim)
     have hcfg : (fun i => x_k + ![0] i) = ![x_k] := by
       ext i; fin_cases i; simp
     rwa [hcfg] at h
